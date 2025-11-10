@@ -1,0 +1,271 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MediaType {
+  image
+  video
+}
+
+model Role {
+  id          BigInt  @id @default(autoincrement()) @db.BigInt
+  name        String  @unique @db.VarChar(50)
+  description String? @db.VarChar(255)
+  users       User[]
+  role_permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model User {
+  id                BigInt      @id @default(autoincrement()) @db.BigInt
+  name              String      @db.VarChar(150)
+  email             String      @unique @db.VarChar(150)
+  password          String      @db.VarChar(255)
+  avatar            String?     @db.VarChar(255)
+  bio               String?     @db.Text
+  role_id           BigInt?     @db.BigInt
+  email_verified_at DateTime?
+  created_at        DateTime    @default(now())
+  updated_at        DateTime    @updatedAt
+  role              Role?       @relation(fields: [role_id], references: [id])
+  blogs             Blog[]
+  comments          Comment[]
+  likes             Like[]
+  notifications     Notification[]
+  followers         Follower[]  @relation("followers_follower")
+  following         Follower[]  @relation("followers_following")
+  drafts            Draft[]
+  admin_sessions    AdminSession[]
+  admin_audit_logs  AdminAuditLog[] @relation("admin_audit_logs_actor")
+  admin_widgets_created AdminWidget[] @relation("admin_widgets_createdBy")
+  admin_widgets_updated AdminWidget[] @relation("admin_widgets_updatedBy")
+
+  @@map("users")
+}
+
+model Category {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  name       String   @unique @db.VarChar(100)
+  slug       String   @unique @db.VarChar(150)
+  description String?  @db.Text
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  blogs      Blog[]
+
+  @@map("categories")
+}
+
+model Blog {
+  id           BigInt      @id @default(autoincrement()) @db.BigInt
+  user_id      BigInt      @db.BigInt
+  category_id  BigInt?     @db.BigInt
+  title        String      @db.VarChar(255)
+  slug         String      @unique @db.VarChar(255)
+  content      String      @db.Text
+  thumbnail    String?     @db.Text
+  is_published Boolean     @default(false)
+  published_at DateTime?
+  views        Int         @default(0)
+  created_at   DateTime    @default(now())
+  updated_at   DateTime    @updatedAt
+  user         User        @relation(fields: [user_id], references: [id])
+  category     Category?   @relation(fields: [category_id], references: [id])
+  comments     Comment[]
+  likes        Like[]
+  media        Media[]
+  blog_tags    BlogTag[]
+
+  @@map("blogs")
+}
+
+model Tag {
+  id        BigInt   @id @default(autoincrement()) @db.BigInt
+  name      String   @unique @db.VarChar(100)
+  slug      String   @unique @db.VarChar(150)
+  blog_tags BlogTag[]
+
+  @@map("tags")
+}
+
+model BlogTag {
+  blog_id BigInt @db.BigInt
+  tag_id  BigInt @db.BigInt
+  blog    Blog   @relation(fields: [blog_id], references: [id], onDelete: Cascade)
+  tag     Tag    @relation(fields: [tag_id], references: [id], onDelete: Cascade)
+
+  @@id([blog_id, tag_id])
+  @@map("blog_tag")
+}
+
+model Comment {
+  id         BigInt     @id @default(autoincrement()) @db.BigInt
+  blog_id    BigInt     @db.BigInt
+  user_id    BigInt     @db.BigInt
+  parent_id  BigInt?    @db.BigInt
+  content    String     @db.Text
+  is_edited  Boolean    @default(false)
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+  blog       Blog       @relation(fields: [blog_id], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [user_id], references: [id])
+  parent     Comment?   @relation("CommentToComment", fields: [parent_id], references: [id])
+  replies    Comment[]  @relation("CommentToComment")
+  likes      Like[]
+
+  @@map("comments")
+}
+
+model Like {
+  id         BigInt    @id @default(autoincrement()) @db.BigInt
+  user_id    BigInt    @db.BigInt
+  blog_id    BigInt?   @db.BigInt
+  comment_id BigInt?   @db.BigInt
+  created_at DateTime  @default(now())
+  user       User      @relation(fields: [user_id], references: [id])
+  blog       Blog?     @relation(fields: [blog_id], references: [id], onDelete: Cascade)
+  comment    Comment?  @relation(fields: [comment_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, blog_id, comment_id])
+  @@map("likes")
+}
+
+model Notification {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  user_id    BigInt   @db.BigInt
+  type       String   @db.VarChar(100)
+  data       Json?
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id])
+
+  @@map("notifications")
+}
+
+model Media {
+  id         BigInt     @id @default(autoincrement()) @db.BigInt
+  blog_id    BigInt     @db.BigInt
+  file_path  String     @db.VarChar(255)
+  file_type  MediaType  @default(image)
+  created_at DateTime   @default(now())
+  blog       Blog       @relation(fields: [blog_id], references: [id], onDelete: Cascade)
+
+  @@map("media")
+}
+
+model Follower {
+  id            BigInt @id @default(autoincrement()) @db.BigInt
+  follower_id   BigInt @db.BigInt
+  following_id  BigInt @db.BigInt
+  created_at    DateTime @default(now())
+  follower      User   @relation("followers_follower", fields: [follower_id], references: [id])
+  following     User   @relation("followers_following", fields: [following_id], references: [id])
+
+  @@unique([follower_id, following_id])
+  @@map("followers")
+}
+
+model Setting {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  key_name   String   @unique @db.VarChar(100)
+  value      String?  @db.Text
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model Draft {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  user_id    BigInt   @db.BigInt
+  title      String   @db.VarChar(255)
+  content    String?  @db.Text
+  thumbnail  String?  @db.VarChar(255)
+  saved_at   DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id])
+
+  @@map("drafts")
+}
+
+model Permission {
+  id          BigInt  @id @default(autoincrement()) @db.BigInt
+  name        String  @unique @db.VarChar(120)
+  description String? @db.VarChar(255)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  role_permissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  role_id       BigInt @db.BigInt
+  permission_id BigInt @db.BigInt
+  assigned_at   DateTime @default(now())
+  role          Role @relation(fields: [role_id], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@id([role_id, permission_id])
+  @@map("role_permission")
+}
+
+model AdminSession {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     BigInt   @db.BigInt
+  ip_address  String?  @db.VarChar(45)
+  user_agent  String?  @db.VarChar(255)
+  expires_at  DateTime
+  created_at  DateTime @default(now())
+  revoked_at  DateTime?
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("admin_sessions")
+  @@index([user_id])
+}
+
+model AdminAuditLog {
+  id            BigInt   @id @default(autoincrement()) @db.BigInt
+  actor_id      BigInt?  @db.BigInt
+  action        String   @db.VarChar(150)
+  resource_type String   @db.VarChar(100)
+  resource_id   String?  @db.VarChar(150)
+  metadata      Json?
+  ip_address    String?  @db.VarChar(45)
+  created_at    DateTime @default(now())
+  actor         User?    @relation("admin_audit_logs_actor", fields: [actor_id], references: [id], onDelete: SetNull)
+
+  @@map("admin_audit_logs")
+  @@index([resource_type, resource_id])
+  @@index([actor_id])
+}
+
+model AdminWidget {
+  id          BigInt   @id @default(autoincrement()) @db.BigInt
+  key         String   @unique @db.VarChar(100)
+  title       String   @db.VarChar(150)
+  description String?  @db.VarChar(255)
+  position    Int      @default(0)
+  config      Json?
+  is_enabled  Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  created_by  BigInt?  @db.BigInt
+  updated_by  BigInt?  @db.BigInt
+  createdBy   User?    @relation("admin_widgets_createdBy", fields: [created_by], references: [id], onDelete: SetNull)
+  updatedBy   User?    @relation("admin_widgets_updatedBy", fields: [updated_by], references: [id], onDelete: SetNull)
+
+  @@map("admin_widgets")
+  @@index([position])
+}

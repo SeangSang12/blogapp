@@ -1,0 +1,180 @@
+import { prisma } from "@/lib/prisma";
+
+const postInclude = {
+  user: { select: { name: true } },
+  category: { select: { name: true } },
+  blog_tags: {
+    include: { tag: { select: { name: true, slug: true } } },
+  },
+} as const;
+
+type PostWithRelations = {
+  id: bigint;
+  slug: string;
+  title: string;
+  content: string;
+  thumbnail: string | null;
+  published_at: Date | null;
+  views: number;
+  user: { name: string | null } | null;
+  category: { name: string | null } | null;
+  blog_tags: {
+    tag: { name: string; slug: string };
+  }[];
+};
+
+export type PostSummary = {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string;
+  publishedAt: string | null;
+  author: string;
+  category: string | null;
+  tags: { name: string; slug: string }[];
+  readingTime: number;
+  thumbnail: string | null;
+  featured?: boolean;
+};
+
+export type PostDetail = PostSummary & {
+  content: string;
+  views: number;
+};
+
+function createExcerpt(content: string, length = 220) {
+  const plain = content.replace(/\s+/g, " ").trim();
+  if (plain.length <= length) return plain;
+  return `${plain.slice(0, length).trimEnd()}…`;
+}
+
+function estimateReadingTime(content: string) {
+  const words = content.split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}
+
+function serializePost(post: PostWithRelations): PostDetail {
+  return {
+    id: post.id.toString(),
+    slug: post.slug,
+    title: post.title,
+    excerpt: createExcerpt(post.content),
+    content: post.content,
+    thumbnail: post.thumbnail ?? null,
+    publishedAt: post.published_at
+      ? post.published_at.toISOString()
+      : null,
+    author: post.user?.name ?? "Anonymous",
+    category: post.category?.name ?? null,
+    tags: post.blog_tags.map((item) => item.tag),
+    readingTime: estimateReadingTime(post.content),
+    views: post.views,
+  };
+}
+
+export async function getPublishedPosts(limit?: number): Promise<PostDetail[]> {
+  const posts = (await prisma.blog.findMany({
+    where: { is_published: true },
+    orderBy: {
+      published_at: "desc",
+    },
+    include: postInclude,
+    take: limit,
+  })) as PostWithRelations[];
+
+  return posts.map((post: PostWithRelations) => serializePost(post));
+}
+
+export async function getPostBySlug(slug: string): Promise<PostDetail | null> {
+  const post = (await prisma.blog.findFirst({
+    where: { slug, is_published: true },
+    include: postInclude,
+  })) as PostWithRelations | null;
+
+  if (!post) {
+    return null;
+  }
+
+  return serializePost(post);
+}
+
+export async function getPostById(id: string): Promise<PostDetail | null> {
+  const post = (await prisma.blog.findFirst({
+    where: { id: BigInt(id), is_published: true },
+    include: postInclude,
+  })) as PostWithRelations | null;
+
+  if (!post) {
+    return null;
+  }
+
+  return serializePost(post);
+}
+
+export async function getPostBySlugOrId(
+  value: string,
+): Promise<PostDetail | null> {
+  const bySlug = await getPostBySlug(value);
+  if (bySlug) {
+    return bySlug;
+  }
+
+  if (!Number.isNaN(Number(value))) {
+    return getPostById(value);
+  }
+
+  return null;
+}
+
+export async function getAllTags(): Promise<{ name: string; slug: string }[]> {
+  const tags = await prisma.tag.findMany({
+    orderBy: { name: "asc" },
+  });
+  return tags.map((tag: (typeof tags)[number]) => ({
+    name: tag.name,
+    slug: tag.slug,
+  }));
+}
+
+export async function getPostsByTag(slug: string): Promise<PostDetail[]> {
+  const posts = (await prisma.blog.findMany({
+    where: {
+      is_published: true,
+      blog_tags: {
+        some: {
+          tag: {
+            slug,
+          },
+        },
+      },
+    },
+    orderBy: {
+      published_at: "desc",
+    },
+    include: postInclude,
+  })) as PostWithRelations[];
+
+  return posts.map((post: PostWithRelations) => serializePost(post));
+}
+
+export async function getPostsByCategorySlug(
+  slug: string,
+): Promise<PostDetail[]> {
+  const posts = (await prisma.blog.findMany({
+    where: {
+      is_published: true,
+      category: {
+        slug,
+      },
+    },
+    orderBy: {
+      published_at: "desc",
+    },
+    include: postInclude,
+  })) as PostWithRelations[];
+
+  return posts.map((post: PostWithRelations) => serializePost(post));
+}
+
+
+
