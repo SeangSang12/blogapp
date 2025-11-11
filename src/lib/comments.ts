@@ -1,6 +1,83 @@
 import crypto from "node:crypto";
 
 import { prisma } from "@/lib/prisma";
+import { getCommentLikeSummaries } from "@/lib/likes";
+
+type RawComment = Awaited<
+  ReturnType<typeof prisma.comment.findMany>
+>[number] & {
+  user: {
+    id: bigint;
+    name: string | null;
+    email: string;
+  };
+};
+
+function mapCommentSummary(
+  comment: RawComment,
+  likeCounts: Map<string, number>,
+  viewerLikes: Set<string>,
+  children: CommentSummary[],
+): CommentSummary {
+  const id = comment.id.toString();
+  return {
+    id,
+    blogId: comment.blog_id.toString(),
+    content: comment.content,
+    isEdited: comment.is_edited,
+    createdAt: comment.created_at.toISOString(),
+    likeCount: likeCounts.get(id) ?? 0,
+    viewerHasLiked: viewerLikes.has(id),
+    parentId: comment.parent_id ? comment.parent_id.toString() : null,
+    replies: children,
+    author: {
+      id: comment.user.id.toString(),
+      name: comment.user.name ?? "Guest",
+      email: comment.user.email,
+    },
+  };
+}
+
+async function buildCommentTree(
+  comments: RawComment[],
+  viewerUserId: bigint | null,
+): Promise<CommentSummary[]> {
+  if (comments.length === 0) {
+    return [];
+  }
+
+  const likeTargets = comments.map((comment) => comment.id.toString());
+  const { counts: likeCounts, viewerLikes } = await getCommentLikeSummaries(
+    likeTargets,
+    viewerUserId,
+  );
+
+  const byParent = new Map<string, RawComment[]>();
+  for (const comment of comments) {
+    const key = comment.parent_id ? comment.parent_id.toString() : "root";
+    const list = byParent.get(key);
+    if (list) {
+      list.push(comment);
+    } else {
+      byParent.set(key, [comment]);
+    }
+  }
+
+  const buildChildren = (parentKey: string): CommentSummary[] => {
+    const items = byParent.get(parentKey);
+    if (!items) return [];
+    return items.map((comment) =>
+      mapCommentSummary(
+        comment,
+        likeCounts,
+        viewerLikes,
+        buildChildren(comment.id.toString()),
+      ),
+    );
+  };
+
+  return buildChildren("root");
+}
 
 const COMMENT_COOKIE_NAME = "bloge_comment_ids";
 
@@ -10,6 +87,10 @@ export type CommentSummary = {
   content: string;
   isEdited: boolean;
   createdAt: string;
+  likeCount: number;
+  viewerHasLiked: boolean;
+  parentId: string | null;
+  replies: CommentSummary[];
   author: {
     id: string;
     name: string;
@@ -82,13 +163,13 @@ export function serializeCommentCookie(ids: string[]): string {
 
 export async function getCommentsForPost(
   slug: string,
+  viewerUserId?: bigint | null,
 ): Promise<CommentSummary[]> {
-  const comments = await prisma.comment.findMany({
+  const rawComments = await prisma.comment.findMany({
     where: {
       blog: {
         slug,
       },
-      parent_id: null,
     },
     orderBy: [{ created_at: "asc" }],
     include: {
@@ -102,18 +183,7 @@ export async function getCommentsForPost(
     },
   });
 
-  return comments.map((comment) => ({
-    id: comment.id.toString(),
-    blogId: comment.blog_id.toString(),
-    content: comment.content,
-    isEdited: comment.is_edited,
-    createdAt: comment.created_at.toISOString(),
-    author: {
-      id: comment.user.id.toString(),
-      name: comment.user.name,
-      email: comment.user.email,
-    },
-  }));
+  return buildCommentTree(rawComments, viewerUserId ?? null);
 }
 
 export async function createComment(input: {
@@ -121,6 +191,7 @@ export async function createComment(input: {
   name: NullableString;
   email: string;
   content: string;
+  parentId?: string | null;
 }) {
   const blogId = BigInt(input.blogId);
   const content = input.content.trim();
@@ -129,23 +200,25 @@ export async function createComment(input: {
   }
 
   const user = await ensureUser(input.name, input.email);
+  const parentId = input.parentId ? BigInt(input.parentId) : undefined;
 
   return prisma.comment.create({
     data: {
       blog_id: blogId,
       user_id: user.id,
       content,
+      parent_id: parentId,
     },
   });
 }
 
 export async function getCommentsForPostId(
   blogId: string,
+  viewerUserId?: bigint | null,
 ): Promise<CommentSummary[]> {
-  const comments = await prisma.comment.findMany({
+  const rawComments = await prisma.comment.findMany({
     where: {
       blog_id: BigInt(blogId),
-      parent_id: null,
     },
     orderBy: [{ created_at: "asc" }],
     include: {
@@ -159,18 +232,7 @@ export async function getCommentsForPostId(
     },
   });
 
-  return comments.map((comment) => ({
-    id: comment.id.toString(),
-    blogId: comment.blog_id.toString(),
-    content: comment.content,
-    isEdited: comment.is_edited,
-    createdAt: comment.created_at.toISOString(),
-    author: {
-      id: comment.user.id.toString(),
-      name: comment.user.name,
-      email: comment.user.email,
-    },
-  }));
+  return buildCommentTree(rawComments, viewerUserId ?? null);
 }
 
 export async function getCommentById(
@@ -200,15 +262,25 @@ export async function getCommentById(
     return null;
   }
 
+  const likeCount = await prisma.like.count({
+    where: {
+      comment_id: comment.id,
+    },
+  });
+
   return {
     id: comment.id.toString(),
     blogId: comment.blog_id.toString(),
     content: comment.content,
     isEdited: comment.is_edited,
     createdAt: comment.created_at.toISOString(),
+    likeCount,
+    viewerHasLiked: false,
+    parentId: comment.parent_id ? comment.parent_id.toString() : null,
+    replies: [],
     author: {
       id: comment.user.id.toString(),
-      name: comment.user.name,
+      name: comment.user.name ?? "Guest",
       email: comment.user.email,
     },
   };
@@ -236,12 +308,34 @@ export async function updateComment(input: {
 export async function deleteComment(id: string) {
   const commentId = BigInt(id);
 
-  await prisma.comment.deleteMany({
-    where: { parent_id: commentId },
+  const idsToDelete: bigint[] = [commentId];
+  let index = 0;
+
+  while (index < idsToDelete.length) {
+    const currentId = idsToDelete[index++];
+    const children = await prisma.comment.findMany({
+      where: { parent_id: currentId },
+      select: { id: true },
+    });
+    for (const child of children) {
+      idsToDelete.push(child.id);
+    }
+  }
+
+  await prisma.like.deleteMany({
+    where: {
+      comment_id: {
+        in: idsToDelete,
+      },
+    },
   });
 
-  return prisma.comment.delete({
-    where: { id: commentId },
+  await prisma.comment.deleteMany({
+    where: {
+      id: {
+        in: idsToDelete,
+      },
+    },
   });
 }
 

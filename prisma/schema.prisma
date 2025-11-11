@@ -138,7 +138,8 @@ model Like {
   blog       Blog?     @relation(fields: [blog_id], references: [id], onDelete: Cascade)
   comment    Comment?  @relation(fields: [comment_id], references: [id], onDelete: Cascade)
 
-  @@unique([user_id, blog_id, comment_id])
+  @@unique([user_id, blog_id])
+  @@unique([user_id, comment_id])
   @@map("likes")
 }
 

@@ -4,18 +4,15 @@ import { PostCard } from "@/components/marketing/PostCard";
 import { getAllTags, getPostsByTag } from "@/lib/posts";
 
 export const revalidate = 60;
-
-export async function generateStaticParams() {
-  const tags = await getAllTags();
-  return tags.map((tag) => ({ slug: tag.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export default async function TagPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const { slug } = params;
+  const resolvedParams = await params;
+  const slug = resolvedParams.slug;
   const [tagList, posts] = await Promise.all([
     getAllTags(),
     getPostsByTag(slug),

@@ -14,6 +14,16 @@ import {
   updateComment,
 } from "@/lib/comments";
 import { CommentsSection } from "@/components/marketing/CommentsSection";
+import {
+  ensureMarketingVisitor,
+  MARKETING_VISITOR_COOKIE,
+  parseMarketingVisitorId,
+} from "@/lib/marketing-visitor";
+import {
+  getPostLikeSummary,
+  toggleCommentLike,
+  togglePostLike,
+} from "@/lib/likes";
 
 export async function generateStaticParams() {
   const posts = await getPublishedPosts();
@@ -36,8 +46,16 @@ export default async function BlogPostPage({
   }
   const post = postResult;
 
-  const comments = await getCommentsForPostId(post.id);
   const cookieStore = await cookies();
+  const visitorUserId = parseMarketingVisitorId(
+    cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
+  );
+
+  const comments = await getCommentsForPostId(post.id, visitorUserId);
+  const postLikeSummary = await getPostLikeSummary(
+    post.id,
+    visitorUserId ?? null,
+  );
   const myCommentIds = parseCommentCookie(
     cookieStore.get(COMMENT_COOKIE_NAME)?.value,
   );
@@ -48,6 +66,7 @@ export default async function BlogPostPage({
     const email = formData.get("email");
     const content = formData.get("content");
     const name = formData.get("name");
+    const parentId = formData.get("parentId");
 
     if (typeof email !== "string" || !email.trim()) {
       throw new Error("Email is required to comment");
@@ -62,6 +81,10 @@ export default async function BlogPostPage({
       name: typeof name === "string" ? name : null,
       email,
       content,
+      parentId:
+        typeof parentId === "string" && parentId.trim().length > 0
+          ? parentId
+          : null,
     });
 
     const store = await cookies();
@@ -149,6 +172,52 @@ export default async function BlogPostPage({
     );
 
     await deleteComment(id);
+
+    revalidatePath(`/blog/${slug}`);
+    if (post.slug !== slug) {
+      revalidatePath(`/blog/${post.slug}`);
+    }
+    if (post.id !== slug) {
+      revalidatePath(`/blog/${post.id}`);
+    }
+    revalidatePath("/blog");
+  }
+
+  async function togglePostLikeAction(formData: FormData) {
+    "use server";
+
+    const slug = formData.get("slug");
+    const blogId = formData.get("blogId");
+
+    if (typeof blogId !== "string" || !blogId.trim()) {
+      throw new Error("Blog id is required");
+    }
+
+    const userId = await ensureMarketingVisitor();
+    await togglePostLike(blogId, userId);
+
+    revalidatePath(`/blog/${slug}`);
+    if (post.slug !== slug) {
+      revalidatePath(`/blog/${post.slug}`);
+    }
+    if (post.id !== slug) {
+      revalidatePath(`/blog/${post.id}`);
+    }
+    revalidatePath("/blog");
+  }
+
+  async function toggleCommentLikeAction(formData: FormData) {
+    "use server";
+
+    const slug = formData.get("slug");
+    const commentId = formData.get("commentId");
+
+    if (typeof commentId !== "string" || !commentId.trim()) {
+      throw new Error("Comment id is required");
+    }
+
+    const userId = await ensureMarketingVisitor();
+    await toggleCommentLike(commentId, userId);
 
     revalidatePath(`/blog/${slug}`);
     if (post.slug !== slug) {
@@ -276,6 +345,9 @@ export default async function BlogPostPage({
         deleteCommentAction={deleteCommentAction}
         postSlug={post.slug}
         postId={post.id}
+        postLikeSummary={postLikeSummary}
+        togglePostLikeAction={togglePostLikeAction}
+        toggleCommentLikeAction={toggleCommentLikeAction}
       />
     </article>
   );

@@ -1,14 +1,22 @@
 import Link from "next/link";
 
 import { PostCard } from "@/components/marketing/PostCard";
-import { getAllTags, getPublishedPosts } from "@/lib/posts";
+import {
+  getAllTags,
+  getPostBySlugOrId,
+  getPublishedPosts,
+  getPostsByCategorySlug,
+} from "@/lib/posts";
+import type { PostDetail } from "@/lib/posts";
+import { prisma } from "@/lib/prisma";
 
 export const revalidate = 60;
 
 export default async function Home() {
-  const [posts, tags] = await Promise.all([
+  const [posts, tags, categories] = await Promise.all([
     getPublishedPosts(7),
     getAllTags(),
+    fetchTopCategories(),
   ]);
 
   const [featured, ...rest] = posts;
@@ -90,7 +98,7 @@ export default async function Home() {
 
         <div className="grid gap-8 md:grid-cols-2">
           {featured && <PostCard post={featured} variant="featured" />}
-          {rest.slice(0, 3).map((post) => (
+          {rest.slice(0, 3).map((post: PostDetail) => (
             <PostCard key={post.slug} post={post} />
           ))}
         </div>
@@ -108,7 +116,7 @@ export default async function Home() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {tags.slice(0, 12).map((tag) => (
+          {tags.slice(0, 12).map((tag: { name: string; slug: string }) => (
             <Link
               key={tag.slug}
               href={`/tag/${tag.slug}`}
@@ -120,11 +128,64 @@ export default async function Home() {
         </div>
       </section>
 
+      {categories.length > 0 && (
+        <section className="space-y-4 rounded-3xl border border-white/10 bg-slate-900/60 p-10">
+          <header className="space-y-2">
+            <h2 className="text-3xl font-semibold text-white">Featured categories</h2>
+            <p className="text-sm text-slate-400">
+              Browse curated collections of stories organized by discipline.
+            </p>
+          </header>
+          <div className="grid gap-6 md:grid-cols-3">
+            {categories.map((category: FeaturedCategory) => (
+              <article
+                key={category.slug}
+                className="space-y-4 rounded-2xl border border-white/10 bg-slate-950/60 p-6 shadow-[0_25px_50px_-20px_rgba(15,23,42,0.6)] transition hover:border-teal-400/30 hover:shadow-[0_35px_65px_-25px_rgba(20,184,166,0.5)]"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-xl font-semibold text-white">
+                    {category.name}
+                  </h3>
+                  <Link
+                    href={`/category/${category.slug}`}
+                    className="text-sm font-semibold text-teal-200 transition hover:text-white"
+                  >
+                    View all →
+                  </Link>
+                </div>
+                <p className="text-sm text-slate-400">{category.description}</p>
+                {category.posts.length > 0 ? (
+                  <ul className="space-y-3 text-sm text-slate-300">
+                    {category.posts.map((post) => (
+                      <li key={post.slug}>
+                        <Link
+                          href={`/blog/${post.slug}`}
+                          className="group inline-flex items-center gap-2 transition hover:text-teal-200"
+                        >
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full border border-white/10 bg-white/5 text-xs font-semibold text-teal-200 transition group-hover:border-teal-300 group-hover:bg-teal-500/10 group-hover:text-teal-100">
+                            {post.readingTime}
+                          </span>
+                          <span className="font-medium">{post.title}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    No articles published yet. Check back soon!
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {rest.length > 3 && (
         <section className="space-y-6">
           <h2 className="text-2xl font-semibold text-white">More to explore</h2>
           <div className="grid gap-6 md:grid-cols-3">
-            {rest.slice(3).map((post) => (
+            {rest.slice(3).map((post: PostDetail) => (
               <PostCard key={post.slug} post={post} />
             ))}
           </div>
@@ -174,4 +235,68 @@ export default async function Home() {
       </section>
     </div>
   );
+}
+
+type FeaturedCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  posts: {
+    id: string;
+    slug: string;
+    title: string;
+    readingTime: number;
+  }[];
+};
+
+async function fetchTopCategories(): Promise<FeaturedCategory[]> {
+  const categories = await prisma.category.findMany({
+    where: {
+      blogs: {
+        some: {
+          is_published: true,
+        },
+      },
+    },
+    include: {
+      blogs: {
+        where: {
+          is_published: true,
+        },
+        orderBy: {
+          published_at: "desc",
+        },
+        take: 3,
+        include: {
+          user: { select: { name: true } },
+          category: { select: { name: true } },
+          blog_tags: {
+            include: { tag: { select: { name: true, slug: true } } },
+          },
+        },
+      },
+    },
+    orderBy: {
+      blogs: {
+        _count: "desc",
+      },
+    },
+    take: 6,
+  });
+
+  return categories.map((category) => ({
+    id: category.id.toString(),
+    name: category.name,
+    slug: category.slug,
+    description:
+      category.description ??
+      "Get the latest stories hand-picked from this category.",
+    posts: category.blogs.map((post) => ({
+      id: post.id.toString(),
+      slug: post.slug,
+      title: post.title,
+      readingTime: Math.max(1, Math.round(post.content.split(/\s+/).length / 200)),
+    })),
+  }));
 }

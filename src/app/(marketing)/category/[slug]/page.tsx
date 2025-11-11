@@ -14,9 +14,10 @@ export async function generateStaticParams() {
 export default async function CategoryPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const { slug } = params;
+  const resolvedParams = await params;
+  const slug = resolvedParams.slug;
 
   const [category, posts] = await Promise.all([
     getCategoryBySlug(slug),
