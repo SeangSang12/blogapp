@@ -1,25 +1,53 @@
 import Link from "next/link";
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { PostCard } from "@/components/marketing/PostCard";
-import {
-  getAllTags,
-  getPostBySlugOrId,
-  getPublishedPosts,
-  getPostsByCategorySlug,
-} from "@/lib/posts";
+import { getAllTags, getPublishedPosts } from "@/lib/posts";
 import type { PostDetail } from "@/lib/posts";
 import { prisma } from "@/lib/prisma";
+import { togglePostLike } from "@/lib/likes";
+import {
+  ensureMarketingVisitor,
+  MARKETING_VISITOR_COOKIE,
+  parseMarketingVisitorId,
+} from "@/lib/marketing-visitor";
 
 export const revalidate = 60;
 
 export default async function Home() {
+  const cookieStore = await cookies();
+  const visitorUserId = parseMarketingVisitorId(
+    cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
+  );
+
   const [posts, tags, categories] = await Promise.all([
-    getPublishedPosts(7),
+    getPublishedPosts(7, { viewerUserId: visitorUserId ?? null }),
     getAllTags(),
     fetchTopCategories(),
   ]);
 
   const [featured, ...rest] = posts;
+
+  async function togglePostLikeAction(formData: FormData) {
+    "use server";
+
+    const blogId = formData.get("blogId");
+    const slug = formData.get("slug");
+
+    if (typeof blogId !== "string" || !blogId.trim()) {
+      throw new Error("Blog id is required");
+    }
+
+    const userId = await ensureMarketingVisitor();
+    await togglePostLike(blogId, userId);
+
+    revalidatePath("/");
+    revalidatePath("/blog");
+    if (typeof slug === "string" && slug.trim()) {
+      revalidatePath(`/blog/${slug}`);
+    }
+  }
 
   return (
     <div className="space-y-16">
@@ -97,9 +125,21 @@ export default async function Home() {
         </div>
 
         <div className="grid gap-8 md:grid-cols-2">
-          {featured && <PostCard post={featured} variant="featured" />}
+          {featured && (
+            <PostCard
+              post={featured}
+              variant="featured"
+              toggleLikeAction={togglePostLikeAction}
+              likeContextPath="/"
+            />
+          )}
           {rest.slice(0, 3).map((post: PostDetail) => (
-            <PostCard key={post.slug} post={post} />
+            <PostCard
+              key={post.slug}
+              post={post}
+              toggleLikeAction={togglePostLikeAction}
+              likeContextPath="/"
+            />
           ))}
         </div>
       </section>
@@ -186,7 +226,12 @@ export default async function Home() {
           <h2 className="text-2xl font-semibold text-white">More to explore</h2>
           <div className="grid gap-6 md:grid-cols-3">
             {rest.slice(3).map((post: PostDetail) => (
-              <PostCard key={post.slug} post={post} />
+              <PostCard
+                key={post.slug}
+                post={post}
+                toggleLikeAction={togglePostLikeAction}
+                likeContextPath="/"
+              />
             ))}
           </div>
         </section>

@@ -1,8 +1,16 @@
 import Link from "next/link";
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { PostCard } from "@/components/marketing/PostCard";
 import { getPostBySlugOrId, getPublishedPosts } from "@/lib/posts";
 import type { PostDetail } from "@/lib/posts";
+import { togglePostLike } from "@/lib/likes";
+import {
+  ensureMarketingVisitor,
+  MARKETING_VISITOR_COOKIE,
+  parseMarketingVisitorId,
+} from "@/lib/marketing-visitor";
 
 export const revalidate = 60;
 
@@ -16,7 +24,14 @@ export default async function BlogIndex({ searchParams }: BlogIndexProps) {
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const selectedId = resolvedSearchParams?.id?.trim();
 
-  const postsPromise = getPublishedPosts();
+  const cookieStore = await cookies();
+  const visitorUserId = parseMarketingVisitorId(
+    cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
+  );
+
+  const postsPromise = getPublishedPosts(undefined, {
+    viewerUserId: visitorUserId ?? null,
+  });
   const selectedPostPromise = selectedId
     ? getPostBySlugOrId(selectedId)
     : Promise.resolve<PostDetail | null>(null);
@@ -25,6 +40,29 @@ export default async function BlogIndex({ searchParams }: BlogIndexProps) {
     postsPromise,
     selectedPostPromise,
   ]);
+
+  async function togglePostLikeAction(formData: FormData) {
+    "use server";
+
+    const blogId = formData.get("blogId");
+    const slug = formData.get("slug");
+    const pagePath = formData.get("pagePath");
+
+    if (typeof blogId !== "string" || !blogId.trim()) {
+      throw new Error("Blog id is required");
+    }
+
+    const userId = await ensureMarketingVisitor();
+    await togglePostLike(blogId, userId);
+
+    revalidatePath("/blog");
+    if (typeof pagePath === "string" && pagePath.trim()) {
+      revalidatePath(pagePath);
+    }
+    if (typeof slug === "string" && slug.trim()) {
+      revalidatePath(`/blog/${slug}`);
+    }
+  }
 
   if (posts.length === 0) {
     return (
@@ -127,7 +165,12 @@ export default async function BlogIndex({ searchParams }: BlogIndexProps) {
 
       <div className="grid gap-8 md:grid-cols-2">
         {posts.map((post) => (
-          <PostCard key={post.id} post={post} />
+          <PostCard
+            key={post.id}
+            post={post}
+            toggleLikeAction={togglePostLikeAction}
+            likeContextPath="/blog"
+          />
         ))}
       </div>
     </div>

@@ -1,8 +1,16 @@
 import { notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { PostCard } from "@/components/marketing/PostCard";
 import { getAllCategories, getCategoryBySlug } from "@/lib/categories";
 import { getPostsByCategorySlug } from "@/lib/posts";
+import { togglePostLike } from "@/lib/likes";
+import {
+  ensureMarketingVisitor,
+  MARKETING_VISITOR_COOKIE,
+  parseMarketingVisitorId,
+} from "@/lib/marketing-visitor";
 
 export const revalidate = 60;
 
@@ -19,13 +27,38 @@ export default async function CategoryPage({
   const resolvedParams = await params;
   const slug = resolvedParams.slug;
 
+  const cookieStore = await cookies();
+  const visitorUserId = parseMarketingVisitorId(
+    cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
+  );
+
   const [category, posts] = await Promise.all([
     getCategoryBySlug(slug),
-    getPostsByCategorySlug(slug),
+    getPostsByCategorySlug(slug, { viewerUserId: visitorUserId ?? null }),
   ]);
 
   if (!category) {
     notFound();
+  }
+
+  async function togglePostLikeAction(formData: FormData) {
+    "use server";
+
+    const blogId = formData.get("blogId");
+    const postSlug = formData.get("slug");
+
+    if (typeof blogId !== "string" || !blogId.trim()) {
+      throw new Error("Blog id is required");
+    }
+
+    const userId = await ensureMarketingVisitor();
+    await togglePostLike(blogId, userId);
+
+    revalidatePath(`/category/${slug}`);
+    revalidatePath("/blog");
+    if (typeof postSlug === "string" && postSlug.trim()) {
+      revalidatePath(`/blog/${postSlug}`);
+    }
   }
 
   return (
@@ -50,7 +83,12 @@ export default async function CategoryPage({
       ) : (
         <div className="grid gap-8 md:grid-cols-2">
           {posts.map((post) => (
-            <PostCard key={post.id} post={post} />
+            <PostCard
+              key={post.id}
+              post={post}
+              toggleLikeAction={togglePostLikeAction}
+              likeContextPath={`/category/${slug}`}
+            />
           ))}
         </div>
       )}

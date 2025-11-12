@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { getPostLikeSummaries } from "@/lib/likes";
 
 const postInclude = {
   user: { select: { name: true } },
@@ -35,6 +36,8 @@ export type PostSummary = {
   readingTime: number;
   thumbnail: string | null;
   featured?: boolean;
+  likeCount: number;
+  viewerHasLiked: boolean;
 };
 
 export type PostDetail = PostSummary & {
@@ -69,10 +72,30 @@ function serializePost(post: PostWithRelations): PostDetail {
     tags: post.blog_tags.map((item) => item.tag),
     readingTime: estimateReadingTime(post.content),
     views: post.views,
+    likeCount: 0,
+    viewerHasLiked: false,
   };
 }
 
-export async function getPublishedPosts(limit?: number): Promise<PostDetail[]> {
+type LikeOptions = {
+  viewerUserId?: bigint | null;
+};
+
+function applyLikeSummaries<T extends PostDetail>(
+  posts: T[],
+  likeData: Awaited<ReturnType<typeof getPostLikeSummaries>>,
+): T[] {
+  return posts.map((post) => ({
+    ...post,
+    likeCount: likeData.counts.get(post.id) ?? 0,
+    viewerHasLiked: likeData.viewerLikes.has(post.id),
+  }));
+}
+
+export async function getPublishedPosts(
+  limit?: number,
+  options?: LikeOptions,
+): Promise<PostDetail[]> {
   const posts = (await prisma.blog.findMany({
     where: { is_published: true },
     orderBy: {
@@ -82,7 +105,40 @@ export async function getPublishedPosts(limit?: number): Promise<PostDetail[]> {
     take: limit,
   })) as PostWithRelations[];
 
-  return posts.map((post: PostWithRelations) => serializePost(post));
+  const serialized = posts.map((post: PostWithRelations) => serializePost(post));
+  const likeData = await getPostLikeSummaries(
+    serialized.map((post) => post.id),
+    options?.viewerUserId ?? null,
+  );
+
+  return applyLikeSummaries(serialized, likeData);
+}
+
+export async function getMostReadPosts(
+  limit = 5,
+  options?: LikeOptions,
+): Promise<PostDetail[]> {
+  const posts = (await prisma.blog.findMany({
+    where: { is_published: true },
+    orderBy: [
+      {
+        views: "desc",
+      },
+      {
+        published_at: "desc",
+      },
+    ],
+    include: postInclude,
+    take: limit,
+  })) as PostWithRelations[];
+
+  const serialized = posts.map((post: PostWithRelations) => serializePost(post));
+  const likeData = await getPostLikeSummaries(
+    serialized.map((post) => post.id),
+    options?.viewerUserId ?? null,
+  );
+
+  return applyLikeSummaries(serialized, likeData);
 }
 
 export async function getPostBySlug(slug: string): Promise<PostDetail | null> {
@@ -136,7 +192,10 @@ export async function getAllTags(): Promise<{ name: string; slug: string }[]> {
   }));
 }
 
-export async function getPostsByTag(slug: string): Promise<PostDetail[]> {
+export async function getPostsByTag(
+  slug: string,
+  options?: LikeOptions,
+): Promise<PostDetail[]> {
   const posts = (await prisma.blog.findMany({
     where: {
       is_published: true,
@@ -154,11 +213,18 @@ export async function getPostsByTag(slug: string): Promise<PostDetail[]> {
     include: postInclude,
   })) as PostWithRelations[];
 
-  return posts.map((post: PostWithRelations) => serializePost(post));
+  const serialized = posts.map((post: PostWithRelations) => serializePost(post));
+  const likeData = await getPostLikeSummaries(
+    serialized.map((post) => post.id),
+    options?.viewerUserId ?? null,
+  );
+
+  return applyLikeSummaries(serialized, likeData);
 }
 
 export async function getPostsByCategorySlug(
   slug: string,
+  options?: LikeOptions,
 ): Promise<PostDetail[]> {
   const posts = (await prisma.blog.findMany({
     where: {
@@ -173,7 +239,13 @@ export async function getPostsByCategorySlug(
     include: postInclude,
   })) as PostWithRelations[];
 
-  return posts.map((post: PostWithRelations) => serializePost(post));
+  const serialized = posts.map((post: PostWithRelations) => serializePost(post));
+  const likeData = await getPostLikeSummaries(
+    serialized.map((post) => post.id),
+    options?.viewerUserId ?? null,
+  );
+
+  return applyLikeSummaries(serialized, likeData);
 }
 
 

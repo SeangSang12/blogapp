@@ -2,8 +2,10 @@ import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { Facebook, Heart, Instagram, Twitter } from "lucide-react";
 
-import { getPostBySlugOrId, getPublishedPosts } from "@/lib/posts";
+import { getPostBySlugOrId, getPublishedPosts, getMostReadPosts } from "@/lib/posts";
+import { getAllCategories } from "@/lib/categories";
 import {
   COMMENT_COOKIE_NAME,
   createComment,
@@ -51,14 +53,36 @@ export default async function BlogPostPage({
     cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
   );
 
-  const comments = await getCommentsForPostId(post.id, visitorUserId);
-  const postLikeSummary = await getPostLikeSummary(
-    post.id,
-    visitorUserId ?? null,
-  );
+  const [
+    comments,
+    postLikeSummary,
+    mostReadPostsRaw,
+    featuredPostsRaw,
+    categoriesRaw,
+  ] = await Promise.all([
+    getCommentsForPostId(post.id, visitorUserId),
+    getPostLikeSummary(post.id, visitorUserId ?? null),
+    getMostReadPosts(5, {
+      viewerUserId: visitorUserId ?? null,
+    }),
+    getPublishedPosts(5, {
+      viewerUserId: visitorUserId ?? null,
+    }),
+    getAllCategories(),
+  ]);
   const myCommentIds = parseCommentCookie(
     cookieStore.get(COMMENT_COOKIE_NAME)?.value,
   );
+  const mostReadPosts = mostReadPostsRaw
+    .filter((item) => item.id !== post.id)
+    .slice(0, 4);
+  const featuredPosts = featuredPostsRaw
+    .filter((item) => item.id !== post.id)
+    .slice(0, 3);
+  const categories = categoriesRaw
+    .filter((category) => category.postCount > 0)
+    .sort((a, b) => b.postCount - a.postCount)
+    .slice(0, 6);
 
   async function createCommentAction(formData: FormData) {
     "use server";
@@ -230,126 +254,291 @@ export default async function BlogPostPage({
   }
 
   return (
-    <article className="mx-auto max-w-3xl space-y-12">
-      {post.thumbnail && (
-        <div className="relative aspect-16/7 overflow-hidden rounded-3xl border border-white/10">
-          <img
-            src={post.thumbnail}
-            alt={post.title}
-            className="h-full w-full object-cover"
-            loading="eager"
-          />
-        </div>
-      )}
-      <header className="space-y-6">
-        <div className="flex gap-3 text-sm text-slate-400">
-          <Link
-            href="/blog"
-            className="inline-flex items-center gap-2 text-teal-200 transition hover:text-white"
-          >
-            ← Back to blog
-          </Link>
-        </div>
-        <div className="space-y-4">
-          <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
-            {post.category ?? "Bloge journal"}
-          </p>
-          <h1 className="text-4xl font-semibold leading-tight text-white">
-            {post.title}
-          </h1>
-          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
-            <span className="font-medium text-slate-200">{post.author}</span>
-            <span>·</span>
-            <span>
-              {post.publishedAt
-                ? new Intl.DateTimeFormat("en", {
-                    dateStyle: "medium",
-                  }).format(new Date(post.publishedAt))
-                : "Unpublished"}
-            </span>
-            <span>·</span>
-            <span>{post.readingTime} min read</span>
-            {post.views > 0 && (
-              <>
+    <div className="mx-auto flex max-w-6xl flex-col gap-12 lg:flex-row">
+      <article className="flex-1 space-y-12">
+        {post.thumbnail && (
+          <div className="relative aspect-16/7 overflow-hidden rounded-3xl border border-white/10">
+            <img
+              src={post.thumbnail}
+              alt={post.title}
+              className="h-full w-full object-cover"
+              loading="eager"
+            />
+          </div>
+        )}
+        <header className="space-y-6">
+          <div className="flex gap-3 text-sm text-slate-400">
+            <Link
+              href="/blog"
+              className="inline-flex items-center gap-2 text-teal-200 transition hover:text-white"
+            >
+              ← Back to blog
+            </Link>
+          </div>
+          <div className="space-y-4">
+            <p className="text-xs uppercase tracking-[0.3em] text-teal-300">
+              {post.category ?? "Bloge journal"}
+            </p>
+            <h1 className="text-4xl font-semibold leading-tight text-white">
+              {post.title}
+            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-slate-400">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium text-slate-200">
+                  {post.author}
+                </span>
                 <span>·</span>
-                <span>{post.views.toLocaleString()} views</span>
-              </>
+                <span>
+                  {post.publishedAt
+                    ? new Intl.DateTimeFormat("en", {
+                        dateStyle: "medium",
+                      }).format(new Date(post.publishedAt))
+                    : "Unpublished"}
+                </span>
+                <span>·</span>
+                <span>{post.readingTime} min read</span>
+                {post.views > 0 && (
+                  <>
+                    <span>·</span>
+                    <span>{post.views.toLocaleString()} views</span>
+                  </>
+                )}
+              </div>
+              <form
+                action={togglePostLikeAction}
+                className="inline-flex items-center"
+              >
+                <input type="hidden" name="blogId" value={post.id} />
+                <input type="hidden" name="slug" value={post.slug} />
+                <button
+                  type="submit"
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition ${
+                    postLikeSummary.viewerHasLiked
+                      ? "border-teal-400/60 bg-teal-500/15 text-teal-200 hover:border-teal-300 hover:bg-teal-500/25"
+                      : "border-white/10 bg-white/5 text-slate-200 hover:border-white/30 hover:bg-white/10 hover:text-white"
+                  }`}
+                  aria-pressed={postLikeSummary.viewerHasLiked}
+                >
+                  <Heart
+                    className={`h-4 w-4 ${
+                      postLikeSummary.viewerHasLiked
+                        ? "text-teal-300"
+                        : "text-slate-300"
+                    }`}
+                    fill={
+                      postLikeSummary.viewerHasLiked ? "currentColor" : "none"
+                    }
+                  />
+                  <span>{postLikeSummary.count.toLocaleString()}</span>
+                </button>
+              </form>
+            </div>
+            {post.tags.length > 0 && (
+              <div className="flex flex-wrap gap-2 text-xs font-medium uppercase tracking-wide text-teal-200">
+                {post.tags.map((tag) => (
+                  <Link
+                    key={tag.slug}
+                    href={`/tag/${tag.slug}`}
+                    className="rounded-full border border-teal-500/40 bg-teal-500/10 px-3 py-1 transition hover:border-teal-300 hover:bg-teal-400/20 hover:text-white"
+                  >
+                    #{tag.name}
+                  </Link>
+                ))}
+              </div>
             )}
           </div>
-          {post.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2 text-xs font-medium uppercase tracking-wide text-teal-200">
-              {post.tags.map((tag) => (
-                <Link
-                  key={tag.slug}
-                  href={`/tag/${tag.slug}`}
-                  className="rounded-full border border-teal-500/40 bg-teal-500/10 px-3 py-1 transition hover:border-teal-300 hover:bg-teal-400/20 hover:text-white"
-                >
-                  #{tag.name}
-                </Link>
-              ))}
+        </header>
+
+        <div className="space-y-6 text-base leading-relaxed text-slate-200">
+          {post.content
+            .split(/\n{2,}/)
+            .map((paragraph) => paragraph.trim())
+            .filter(Boolean)
+            .map((paragraph, index) => (
+              <p key={index} className="text-slate-300">
+                {paragraph}
+              </p>
+            ))}
+        </div>
+
+        <section className="rounded-3xl bg-[#25c1cf] p-8 text-white shadow-lg shadow-teal-900/30">
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-2">
+              <p className="text-lg font-semibold">Enjoyed this article?</p>
+              <p className="text-sm text-white/80">
+                Follow us on your favorite platform for fresh stories, tips, and behind-the-scenes updates.
+              </p>
             </div>
-          )}
-        </div>
-      </header>
+            <div className="flex items-center gap-4">
+              <a
+                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
+                  post.title,
+                )}&url=${encodeURIComponent(
+                  `${
+                    process.env.NEXT_PUBLIC_APP_URL ?? "https://bloge.app"
+                  }/blog/${post.slug}`,
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Share on Twitter"
+                className="grid h-12 w-12 place-items-center rounded-full bg-white/15 transition hover:bg-white/25"
+              >
+                <Twitter className="h-5 w-5" />
+              </a>
+              <a
+                href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(
+                  `${
+                    process.env.NEXT_PUBLIC_APP_URL ?? "https://bloge.app"
+                  }/blog/${post.slug}`,
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Share on Facebook"
+                className="grid h-12 w-12 place-items-center rounded-full bg-white/15 transition hover:bg-white/25"
+              >
+                <Facebook className="h-5 w-5" />
+              </a>
+              <a
+                href="https://www.instagram.com/blogeapp"
+                target="_blank"
+                rel="noreferrer"
+                aria-label="Visit us on Instagram"
+                className="grid h-12 w-12 place-items-center rounded-full bg-white/15 transition hover:bg-white/25"
+              >
+                <Instagram className="h-5 w-5" />
+              </a>
+            </div>
+          </div>
+        </section>
 
-      <div className="space-y-6 text-base leading-relaxed text-slate-200">
-        {post.content
-          .split(/\n{2,}/)
-          .map((paragraph) => paragraph.trim())
-          .filter(Boolean)
-          .map((paragraph, index) => (
-            <p key={index} className="text-slate-300">
-              {paragraph}
-            </p>
-          ))}
-      </div>
+        <CommentsSection
+          comments={comments}
+          myCommentIds={myCommentIds}
+          createCommentAction={createCommentAction}
+          updateCommentAction={updateCommentAction}
+          deleteCommentAction={deleteCommentAction}
+          postSlug={post.slug}
+          postId={post.id}
+          postLikeSummary={postLikeSummary}
+          togglePostLikeAction={togglePostLikeAction}
+          toggleCommentLikeAction={toggleCommentLikeAction}
+        />
+      </article>
 
-      <section className="rounded-3xl border border-white/10 bg-slate-900/60 p-8 text-sm text-slate-300">
-        <p className="font-semibold text-white">Enjoyed the article?</p>
-        <p className="mt-2">
-          Share it with friends or join our newsletter for more deep dives.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <a
-            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs uppercase tracking-wide text-teal-200 transition hover:border-teal-300 hover:bg-teal-400/10 hover:text-white"
-            href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
-              post.title
-            )}&url=${encodeURIComponent(
-              `${process.env.NEXT_PUBLIC_APP_URL ?? "https://bloge.app"}/blog/${post.slug}`
-            )}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Share on X
-          </a>
-          <a
-            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs uppercase tracking-wide text-slate-200 transition hover:border-white/30 hover:bg-white/10"
-            href={`mailto:?subject=${encodeURIComponent(
-              post.title
-            )}&body=${encodeURIComponent(
-              `Thought you might enjoy this read: ${
-                process.env.NEXT_PUBLIC_APP_URL ?? "https://bloge.app"
-              }/blog/${post.slug}`
-            )}`}
-          >
-            Email to a friend
-          </a>
-        </div>
-      </section>
+      {(mostReadPosts.length > 0 ||
+        featuredPosts.length > 0 ||
+        categories.length > 0) && (
+        <aside className="lg:sticky lg:top-24 lg:w-80">
+          <div className="flex flex-col gap-6">
+            {mostReadPosts.length > 0 && (
+              <div className="space-y-6 rounded-3xl border border-white/10 bg-slate-900/60 p-6">
+                <h2 className="text-xl font-semibold text-white">Most Read</h2>
+                <div className="space-y-5">
+                  {mostReadPosts.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/blog/${item.slug}`}
+                      className="group flex gap-4"
+                    >
+                      <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-slate-800">
+                        {item.thumbnail ? (
+                          <img
+                            src={item.thumbnail}
+                            alt={item.title}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            No image
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-sm font-semibold text-slate-100 transition duration-200 group-hover:text-teal-200">
+                          {item.title}
+                        </p>
+                        <p className="text-xs text-slate-400">
+                          {(item.category ?? "Bloge journal") +
+                            " · " +
+                            item.readingTime +
+                            " min read"}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
 
-      <CommentsSection
-        comments={comments}
-        myCommentIds={myCommentIds}
-        createCommentAction={createCommentAction}
-        updateCommentAction={updateCommentAction}
-        deleteCommentAction={deleteCommentAction}
-        postSlug={post.slug}
-        postId={post.id}
-        postLikeSummary={postLikeSummary}
-        togglePostLikeAction={togglePostLikeAction}
-        toggleCommentLikeAction={toggleCommentLikeAction}
-      />
-    </article>
+            {featuredPosts.length > 0 && (
+              <div className="space-y-6 rounded-3xl border border-white/10 bg-slate-900/60 p-6">
+                <h2 className="text-xl font-semibold text-white">
+                  Featured Posts
+                </h2>
+                <div className="space-y-5">
+                  {featuredPosts.map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/blog/${item.slug}`}
+                      className="group block overflow-hidden rounded-2xl border border-white/10 bg-slate-950/40 transition duration-200 hover:border-teal-400/40"
+                    >
+                      <div className="relative aspect-video overflow-hidden">
+                        {item.thumbnail ? (
+                          <img
+                            src={item.thumbnail}
+                            alt={item.title}
+                            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-slate-800 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                            No image
+                          </div>
+                        )}
+                        <span className="absolute left-3 top-3 rounded-full bg-slate-950/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-teal-200">
+                          {item.category ?? "Bloge journal"}
+                        </span>
+                      </div>
+                      <div className="space-y-2 p-4">
+                        <p className="text-xs text-slate-400">
+                          {item.publishedAt
+                            ? new Intl.DateTimeFormat("en", {
+                                dateStyle: "medium",
+                              }).format(new Date(item.publishedAt))
+                            : "Unpublished"}
+                        </p>
+                        <p className="text-sm font-semibold leading-snug text-slate-100 transition group-hover:text-teal-200">
+                          {item.title}
+                        </p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {categories.length > 0 && (
+              <div className="space-y-4 rounded-3xl border border-white/10 bg-slate-900/60 p-6">
+                <h2 className="text-xl font-semibold text-white">Categories</h2>
+                <div className="space-y-3">
+                  {categories.map((category) => (
+                    <Link
+                      key={category.id}
+                      href={`/category/${category.slug}`}
+                      className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 transition hover:border-teal-300 hover:bg-teal-500/10 hover:text-white"
+                    >
+                      <span>{category.name}</span>
+                      <span className="rounded-full bg-slate-800 px-3 py-1 text-xs font-semibold text-teal-200">
+                        {category.postCount.toLocaleString()}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </aside>
+      )}
+    </div>
   );
 }
 

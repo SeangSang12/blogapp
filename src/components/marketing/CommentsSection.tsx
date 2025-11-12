@@ -364,39 +364,6 @@ export function CommentsSection({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-white/10 bg-linear-to-br from-slate-950/80 via-slate-900/70 to-slate-950/60 p-6 text-sm text-slate-200 shadow-[0_25px_45px_-20px_rgba(15,23,42,0.65)] backdrop-blur-xl">
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-white">
-            Enjoyed this article?
-          </p>
-          <p className="text-xs text-slate-400">
-            {postLikeSummary.count.toLocaleString()}{" "}
-            {postLikeSummary.count === 1 ? "person likes" : "people like"} this
-            post.
-          </p>
-        </div>
-        <form action={handleTogglePostLike}>
-          <button
-            type="submit"
-            disabled={isLikePending}
-            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-              postLikeSummary.viewerHasLiked
-                ? "border-teal-400/60 bg-teal-500/15 text-teal-200 hover:border-teal-300 hover:bg-teal-500/25"
-                : "border-white/15 text-slate-200 hover:border-white/30 hover:bg-white/10"
-            } ${
-              isLikePending
-                ? "cursor-not-allowed opacity-60"
-                : "cursor-pointer"
-            }`}
-          >
-            <span className="text-base">
-              {postLikeSummary.viewerHasLiked ? "♥" : "♡"}
-            </span>
-            <span>{postLikeSummary.count.toLocaleString()}</span>
-          </button>
-        </form>
-      </div>
-
       <form
         ref={formRef}
         action={handleCreate}

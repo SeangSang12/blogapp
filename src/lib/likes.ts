@@ -5,6 +5,11 @@ export type LikeSummary = {
   viewerHasLiked: boolean;
 };
 
+type LikeSummariesResult = {
+  counts: Map<string, number>;
+  viewerLikes: Set<string>;
+};
+
 async function hasUserLikedBlog(blogId: bigint, userId: bigint) {
   const existing = await prisma.like.findFirst({
     where: {
@@ -160,5 +165,62 @@ export async function toggleCommentLike(commentId: string, userId: bigint) {
   });
 
   return { liked: true };
+}
+
+export async function getPostLikeSummaries(
+  blogIds: string[],
+  viewerUserId: bigint | null,
+): Promise<LikeSummariesResult> {
+  if (blogIds.length === 0) {
+    return {
+      counts: new Map(),
+      viewerLikes: new Set(),
+    };
+  }
+
+  const ids = blogIds.map((value) => BigInt(value));
+
+  const likeGroups = await prisma.like.groupBy({
+    by: ["blog_id"],
+    where: {
+      blog_id: {
+        in: ids,
+      },
+    },
+    _count: {
+      blog_id: true,
+    },
+  });
+
+  const counts = new Map<string, number>();
+  likeGroups.forEach((group) => {
+    if (group.blog_id) {
+      counts.set(group.blog_id.toString(), group._count.blog_id);
+    }
+  });
+
+  const viewerLikes = new Set<string>();
+
+  if (viewerUserId) {
+    const liked = await prisma.like.findMany({
+      where: {
+        user_id: viewerUserId,
+        blog_id: {
+          in: ids,
+        },
+      },
+      select: {
+        blog_id: true,
+      },
+    });
+
+    liked.forEach((item) => {
+      if (item.blog_id) {
+        viewerLikes.add(item.blog_id.toString());
+      }
+    });
+  }
+
+  return { counts, viewerLikes };
 }
 

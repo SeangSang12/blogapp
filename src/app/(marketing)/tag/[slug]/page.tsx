@@ -1,7 +1,15 @@
 import { notFound } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { PostCard } from "@/components/marketing/PostCard";
 import { getAllTags, getPostsByTag } from "@/lib/posts";
+import { togglePostLike } from "@/lib/likes";
+import {
+  ensureMarketingVisitor,
+  MARKETING_VISITOR_COOKIE,
+  parseMarketingVisitorId,
+} from "@/lib/marketing-visitor";
 
 export const revalidate = 60;
 export const dynamic = "force-dynamic";
@@ -13,15 +21,41 @@ export default async function TagPage({
 }) {
   const resolvedParams = await params;
   const slug = resolvedParams.slug;
+
+  const cookieStore = await cookies();
+  const visitorUserId = parseMarketingVisitorId(
+    cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
+  );
+
   const [tagList, posts] = await Promise.all([
     getAllTags(),
-    getPostsByTag(slug),
+    getPostsByTag(slug, { viewerUserId: visitorUserId ?? null }),
   ]);
 
   const tag = tagList.find((item) => item.slug === slug);
 
   if (!tag) {
     notFound();
+  }
+
+  async function togglePostLikeAction(formData: FormData) {
+    "use server";
+
+    const blogId = formData.get("blogId");
+    const postSlug = formData.get("slug");
+
+    if (typeof blogId !== "string" || !blogId.trim()) {
+      throw new Error("Blog id is required");
+    }
+
+    const userId = await ensureMarketingVisitor();
+    await togglePostLike(blogId, userId);
+
+    revalidatePath(`/tag/${slug}`);
+    revalidatePath("/blog");
+    if (typeof postSlug === "string" && postSlug.trim()) {
+      revalidatePath(`/blog/${postSlug}`);
+    }
   }
 
   return (
@@ -44,7 +78,12 @@ export default async function TagPage({
       ) : (
         <div className="grid gap-8 md:grid-cols-2">
           {posts.map((post) => (
-            <PostCard key={post.slug} post={post} />
+            <PostCard
+              key={post.slug}
+              post={post}
+              toggleLikeAction={togglePostLikeAction}
+              likeContextPath={`/tag/${slug}`}
+            />
           ))}
         </div>
       )}
