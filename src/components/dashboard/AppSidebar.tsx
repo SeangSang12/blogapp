@@ -71,6 +71,14 @@ const data = {
           title: "Tags",
           url: "/admin/tags",
         },
+        {
+          title: "Media",
+          url: "/admin/media",
+        },
+        {
+          title: "Roles",
+          url: "/admin/roles",
+        },
       ],
     },
     {
@@ -81,6 +89,14 @@ const data = {
         {
           title: "Users",
           url: "/admin/users",
+        },
+        {
+          title: "Roles",
+          url: "/admin/roles",
+        },
+        {
+          title: "Followers",
+          url: "/admin/followers",
         },
       ],
     },

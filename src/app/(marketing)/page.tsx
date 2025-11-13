@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import { PostCard } from "@/components/marketing/PostCard";
+import { getFollowerStats, getRecentFollowerHighlights } from "@/lib/followers";
 import { getAllTags, getPublishedPosts } from "@/lib/posts";
 import type { PostDetail } from "@/lib/posts";
 import { prisma } from "@/lib/prisma";
@@ -21,11 +22,14 @@ export default async function Home() {
     cookieStore.get(MARKETING_VISITOR_COOKIE)?.value,
   );
 
-  const [posts, tags, categories] = await Promise.all([
-    getPublishedPosts(7, { viewerUserId: visitorUserId ?? null }),
-    getAllTags(),
-    fetchTopCategories(),
-  ]);
+  const [posts, tags, categories, followerHighlights, followerStats] =
+    await Promise.all([
+      getPublishedPosts(7, { viewerUserId: visitorUserId ?? null }),
+      getAllTags(),
+      fetchTopCategories(),
+      getRecentFollowerHighlights(6),
+      getFollowerStats(),
+    ]);
 
   const [featured, ...rest] = posts;
 
@@ -221,6 +225,81 @@ export default async function Home() {
         </section>
       )}
 
+      {followerHighlights.length > 0 && (
+        <section className="space-y-6 rounded-3xl border border-white/10 bg-slate-900/60 p-10">
+          <header className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-2">
+              <h2 className="text-3xl font-semibold text-white">
+                Community connections
+              </h2>
+              <p className="text-sm text-slate-400">
+                Latest follow activity from the Bloge community.
+              </p>
+            </div>
+            <div className="grid gap-3 text-sm text-slate-300 sm:grid-cols-3">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-5 py-4 text-left">
+                <p className="text-xs uppercase tracking-wide text-teal-300">
+                  Total follows
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-white">
+                  {followerStats.totalConnections}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-5 py-4 text-left">
+                <p className="text-xs uppercase tracking-wide text-teal-300">
+                  Unique followers
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-white">
+                  {followerStats.uniqueFollowers}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-5 py-4 text-left">
+                <p className="text-xs uppercase tracking-wide text-teal-300">
+                  Creators followed
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-white">
+                  {followerStats.uniqueCreators}
+                </p>
+              </div>
+            </div>
+          </header>
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {followerHighlights.map((entry) => (
+              <article
+                key={entry.id}
+                className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-slate-950/60 p-5 text-sm text-slate-200"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs uppercase tracking-wide text-teal-300">
+                    {formatFollowerDate(entry.createdAt)}
+                  </p>
+                  <h3 className="text-lg font-semibold text-white">
+                    {formatUserLabel(
+                      entry.follower.name,
+                      entry.follower.email,
+                    )}{" "}
+                    now follows{" "}
+                    {formatUserLabel(
+                      entry.following.name,
+                      entry.following.email,
+                    )}
+                  </h3>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs text-slate-400">
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
+                    Follower ID: {entry.follower.id}
+                  </span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1">
+                    Creator ID: {entry.following.id}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       {rest.length > 3 && (
         <section className="space-y-6">
           <h2 className="text-2xl font-semibold text-white">More to explore</h2>
@@ -345,3 +424,17 @@ async function fetchTopCategories(): Promise<FeaturedCategory[]> {
     })),
   }));
 }
+
+function formatUserLabel(name: string | null, email: string | null) {
+  if (name && name.trim()) return name;
+  if (email && email.trim()) return email;
+  return "Unknown user";
+}
+
+function formatFollowerDate(value: string) {
+  return new Date(value).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+

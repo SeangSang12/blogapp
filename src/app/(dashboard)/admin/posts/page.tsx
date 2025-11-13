@@ -1,8 +1,6 @@
 import { revalidatePath } from "next/cache";
 
-import {
-  getCategoriesSummary,
-} from "@/lib/admin/categories";
+import { getCategoriesSummary } from "@/lib/admin/categories";
 import {
   AuthorOption,
   PostAdminSummary,
@@ -12,10 +10,7 @@ import {
   getAuthorOptions,
   updatePost,
 } from "@/lib/admin/posts";
-import {
-  TagOption,
-  getTagOptions,
-} from "@/lib/admin/tags";
+import { TagOption, getTagOptions } from "@/lib/admin/tags";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -27,25 +22,7 @@ import {
 import { Separator } from "@/components/shared/ui/separator";
 import { SidebarTrigger } from "@/components/shared/ui/sidebar";
 
-function formatDateTimeLocal(value: string | null) {
-  if (!value) return "";
-  const date = new Date(value);
-  const pad = (num: number) => num.toString().padStart(2, "0");
-  const year = date.getFullYear();
-  const month = pad(date.getMonth() + 1);
-  const day = pad(date.getDate());
-  const hours = pad(date.getHours());
-  const minutes = pad(date.getMinutes());
-  return `${year}-${month}-${day}T${hours}:${minutes}`;
-}
-
-function formatDisplayDate(value: string | null) {
-  if (!value) return "Draft";
-  return new Date(value).toLocaleString("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
+import { PostsDataTable } from "./posts-data-table";
 
 async function createPostAction(formData: FormData) {
   "use server";
@@ -230,318 +207,18 @@ export default async function AdminPostsPage() {
           </p>
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-[1.6fr_2.4fr]">
-          <section className="rounded-3xl border border-white/10 bg-slate-900/60 p-6">
-            <h2 className="text-lg font-semibold text-white">Create post</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Draft a new story and optionally publish immediately.
-            </p>
-            <form action={createPostAction} className="mt-4 space-y-4 text-sm">
-              <label className="flex flex-col gap-1">
-                <span className="font-medium text-slate-200">Title</span>
-                <input
-                  name="title"
-                  required
-                  className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                  placeholder="e.g. Mastering Prisma with Next.js"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="font-medium text-slate-200">Slug</span>
-                <input
-                  name="slug"
-                  className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                  placeholder="mastering-prisma"
-                />
-                <span className="text-xs text-slate-500">
-                  Leave empty to auto-generate from the title.
-                </span>
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="font-medium text-slate-200">Thumbnail URL</span>
-                <input
-                  name="thumbnail"
-                  className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                  placeholder="https://images.example.com/post.jpg"
-                />
-              </label>
-              <div className="grid gap-4 lg:grid-cols-2">
-                <label className="flex flex-col gap-1">
-                  <span className="font-medium text-slate-200">Author</span>
-                  <select
-                    name="authorId"
-                    required
-                    className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-none"
-                  >
-                    <option value="">Select author</option>
-                    {authors.map((author) => (
-                      <option key={author.id} value={author.id}>
-                        {author.name} ({author.email})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-medium text-slate-200">Category</span>
-                  <select
-                    name="categoryId"
-                    className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-none"
-                  >
-                    <option value="">Uncategorized</option>
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              {tags.length > 0 && (
-                <fieldset className="space-y-2">
-                  <span className="font-medium text-slate-200">Tags</span>
-                  <div className="flex flex-wrap gap-2">
-                    {tags.map((tag) => (
-                      <label
-                        key={tag.id}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/40 px-3 py-1 text-xs text-slate-200"
-                      >
-                        <input
-                          type="checkbox"
-                          name="tagIds"
-                          value={tag.id}
-                          className="size-3 rounded border border-white/20 bg-slate-950/40 accent-teal-500"
-                        />
-                        <span>#{tag.name}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-              )}
-              <label className="flex flex-col gap-1">
-                <span className="font-medium text-slate-200">Content</span>
-                <textarea
-                  name="content"
-                  required
-                  rows={10}
-                  className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                  placeholder="Write your story..."
-                />
-              </label>
-              <div className="grid gap-4 lg:grid-cols-2">
-                <label className="flex items-center gap-2 text-sm text-slate-300">
-                  <input
-                    type="checkbox"
-                    name="isPublished"
-                    className="size-4 rounded border border-white/20 bg-slate-950/40 accent-teal-500"
-                  />
-                  <span>Publish immediately</span>
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-medium text-slate-200">
-                    Publish date (optional)
-                  </span>
-                  <input
-                    type="datetime-local"
-                    name="publishedAt"
-                    className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-none"
-                  />
-                </label>
-              </div>
-              <button
-                type="submit"
-                className="inline-flex w-full items-center justify-center rounded-full bg-teal-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-400"
-              >
-                Create post
-              </button>
-            </form>
-          </section>
-
-          <section className="rounded-3xl border border-white/10 bg-slate-900/60 p-6">
-            <h2 className="text-lg font-semibold text-white">Manage posts</h2>
-            <p className="mt-1 text-sm text-slate-400">
-              Update content, adjust metadata, or archive posts you no longer need.
-            </p>
-            <div className="mt-4 space-y-6">
-              {posts.length === 0 && (
-                <p className="rounded-2xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-slate-400">
-                  No posts have been published yet.
-                </p>
-              )}
-              {posts.map((post) => (
-                <article
-                  key={post.id}
-                  className="rounded-2xl border border-white/10 bg-slate-950/30 p-4"
-                >
-                  <header className="space-y-1">
-                    <h3 className="text-lg font-semibold text-white">
-                      {post.title}
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Last updated{" "}
-                      <span className="font-medium text-slate-200">
-                        {formatDisplayDate(post.updatedAt)}
-                      </span>
-                      {" · "}
-                      Status:{" "}
-                      <span
-                        className={`font-semibold ${
-                          post.isPublished ? "text-teal-300" : "text-amber-300"
-                        }`}
-                      >
-                        {post.isPublished ? "Published" : "Draft"}
-                      </span>
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Published: {formatDisplayDate(post.publishedAt)}
-                    </p>
-                  </header>
-
-                  <form
-                    action={updatePostAction}
-                    className="mt-4 space-y-4 text-sm text-slate-200"
-                  >
-                    <input type="hidden" name="id" value={post.id} />
-                    <label className="flex flex-col gap-1">
-                      <span className="font-medium text-slate-200">Title</span>
-                      <input
-                        name="title"
-                        defaultValue={post.title}
-                        required
-                        className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="font-medium text-slate-200">Slug</span>
-                      <input
-                        name="slug"
-                        defaultValue={post.slug}
-                        className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className="font-medium text-slate-200">
-                        Thumbnail URL
-                      </span>
-                      <input
-                        name="thumbnail"
-                        defaultValue={post.thumbnail ?? ""}
-                        className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                      />
-                    </label>
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      <label className="flex flex-col gap-1">
-                        <span className="font-medium text-slate-200">Author</span>
-                        <select
-                          name="authorId"
-                          defaultValue={post.authorId}
-                          required
-                          className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-none"
-                        >
-                          <option value="">Select author</option>
-                          {authors.map((author) => (
-                            <option key={author.id} value={author.id}>
-                              {author.name} ({author.email})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="font-medium text-slate-200">
-                          Category
-                        </span>
-                        <select
-                          name="categoryId"
-                          defaultValue={post.categoryId ?? ""}
-                          className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-none"
-                        >
-                          <option value="">Uncategorized</option>
-                          {categories.map((category) => (
-                            <option key={category.id} value={category.id}>
-                              {category.name}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-                    {tags.length > 0 && (
-                      <fieldset className="space-y-2">
-                        <span className="font-medium text-slate-200">Tags</span>
-                        <div className="flex flex-wrap gap-2">
-                          {tags.map((tag) => (
-                            <label
-                              key={tag.id}
-                              className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-slate-950/40 px-3 py-1 text-xs text-slate-200"
-                            >
-                              <input
-                                type="checkbox"
-                                name="tagIds"
-                                value={tag.id}
-                                defaultChecked={post.tagIds.includes(tag.id)}
-                                className="size-3 rounded border border-white/20 bg-slate-950/40 accent-teal-500"
-                              />
-                              <span>#{tag.name}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                    )}
-                    <label className="flex flex-col gap-1">
-                      <span className="font-medium text-slate-200">Content</span>
-                      <textarea
-                        name="content"
-                        defaultValue={post.content}
-                        rows={8}
-                        className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
-                      />
-                    </label>
-                    <div className="grid gap-4 lg:grid-cols-2">
-                      <label className="flex items-center gap-2 text-sm text-slate-300">
-                        <input
-                          type="checkbox"
-                          name="isPublished"
-                          defaultChecked={post.isPublished}
-                          className="size-4 rounded border border-white/20 bg-slate-950/40 accent-teal-500"
-                        />
-                        <span>Post is published</span>
-                      </label>
-                      <label className="flex flex-col gap-1">
-                        <span className="font-medium text-slate-200">
-                          Publish date
-                        </span>
-                        <input
-                          type="datetime-local"
-                          name="publishedAt"
-                          defaultValue={formatDateTimeLocal(post.publishedAt)}
-                          className="rounded-lg border border-white/10 bg-slate-950/40 px-3 py-2 text-sm text-white focus:border-teal-400 focus:outline-none"
-                        />
-                      </label>
-                    </div>
-                    <button
-                      type="submit"
-                      className="inline-flex items-center justify-center rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
-                    >
-                      Save changes
-                    </button>
-                  </form>
-                  <form
-                    action={deletePostAction}
-                    className="mt-3 flex justify-end"
-                  >
-                    <input type="hidden" name="id" value={post.id} />
-                    <button
-                      type="submit"
-                      className="inline-flex items-center justify-center rounded-full border border-rose-400/60 px-4 py-2 text-sm font-semibold text-rose-200 transition hover:border-rose-300 hover:text-white"
-                    >
-                      Delete
-                    </button>
-                  </form>
-                </article>
-              ))}
-            </div>
-          </section>
-        </div>
+        <PostsDataTable
+          posts={posts}
+          authors={authors}
+          categories={categories}
+          tags={tags}
+          createPostAction={createPostAction}
+          updatePostAction={updatePostAction}
+          deletePostAction={deletePostAction}
+        />
       </div>
     </div>
   );
 }
+
 
