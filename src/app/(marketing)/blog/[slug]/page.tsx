@@ -15,6 +15,7 @@ import {
   serializeCommentCookie,
   updateComment,
 } from "@/lib/comments";
+import { getCurrentUser } from "@/lib/auth-helpers";
 import { CommentsSection } from "@/components/marketing/CommentsSection";
 import {
   ensureMarketingVisitor,
@@ -59,6 +60,7 @@ export default async function BlogPostPage({
     mostReadPostsRaw,
     featuredPostsRaw,
     categoriesRaw,
+    currentUser,
   ] = await Promise.all([
     getCommentsForPostId(post.id, visitorUserId),
     getPostLikeSummary(post.id, visitorUserId ?? null),
@@ -69,6 +71,7 @@ export default async function BlogPostPage({
       viewerUserId: visitorUserId ?? null,
     }),
     getAllCategories(),
+    getCurrentUser(),
   ]);
   const myCommentIds = parseCommentCookie(
     cookieStore.get(COMMENT_COOKIE_NAME)?.value,
@@ -143,18 +146,28 @@ export default async function BlogPostPage({
       throw new Error("Comment cannot be empty");
     }
 
-    const store = await cookies();
-    const current = new Set(
-      parseCommentCookie(store.get(COMMENT_COOKIE_NAME)?.value),
-    );
+    // Get current user if authenticated
+    const user = await getCurrentUser();
+    const userId = user?.id;
+    const userRole = user?.role;
 
-    if (!current.has(id)) {
-      throw new Error("You can only edit your own comments.");
+    // For non-authenticated users, check cookie-based ownership
+    if (!user) {
+      const store = await cookies();
+      const current = new Set(
+        parseCommentCookie(store.get(COMMENT_COOKIE_NAME)?.value),
+      );
+
+      if (!current.has(id)) {
+        throw new Error("You can only edit your own comments.");
+      }
     }
 
     await updateComment({
       id,
       content,
+      userId,
+      userRole,
     });
 
     revalidatePath(`/blog/${slug}`);
@@ -176,26 +189,35 @@ export default async function BlogPostPage({
       throw new Error("Comment id is required");
     }
 
-    const store = await cookies();
-    const current = new Set(
-      parseCommentCookie(store.get(COMMENT_COOKIE_NAME)?.value),
-    );
+    // Get current user if authenticated
+    const user = await getCurrentUser();
+    const userId = user?.id;
+    const userRole = user?.role;
 
-    if (!current.has(id)) {
-      throw new Error("You can only delete your own comments.");
+    // For non-authenticated users, check cookie-based ownership
+    if (!user) {
+      const store = await cookies();
+      const current = new Set(
+        parseCommentCookie(store.get(COMMENT_COOKIE_NAME)?.value),
+      );
+
+      if (!current.has(id)) {
+        throw new Error("You can only delete your own comments.");
+      }
+
+      // Update cookie for non-authenticated users
+      current.delete(id);
+      store.set(
+        COMMENT_COOKIE_NAME,
+        serializeCommentCookie(Array.from(current)),
+        {
+          path: "/",
+          maxAge: 60 * 60 * 24 * 365,
+        },
+      );
     }
 
-    current.delete(id);
-    store.set(
-      COMMENT_COOKIE_NAME,
-      serializeCommentCookie(Array.from(current)),
-      {
-        path: "/",
-        maxAge: 60 * 60 * 24 * 365,
-      },
-    );
-
-    await deleteComment(id);
+    await deleteComment(id, userId, userRole);
 
     revalidatePath(`/blog/${slug}`);
     if (post.slug !== slug) {
@@ -414,6 +436,7 @@ export default async function BlogPostPage({
         <CommentsSection
           comments={comments}
           myCommentIds={myCommentIds}
+          currentUser={currentUser}
           createCommentAction={createCommentAction}
           updateCommentAction={updateCommentAction}
           deleteCommentAction={deleteCommentAction}

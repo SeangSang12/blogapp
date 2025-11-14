@@ -182,11 +182,12 @@ export async function getPostBySlugOrId(
   return null;
 }
 
-export async function getAllTags(): Promise<{ name: string; slug: string }[]> {
+export async function getAllTags(): Promise<{ id: string; name: string; slug: string }[]> {
   const tags = await prisma.tag.findMany({
     orderBy: { name: "asc" },
   });
   return tags.map((tag: (typeof tags)[number]) => ({
+    id: tag.id.toString(),
     name: tag.name,
     slug: tag.slug,
   }));

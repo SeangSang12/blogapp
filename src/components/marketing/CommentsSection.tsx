@@ -4,6 +4,8 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import type { CommentSummary } from "@/lib/comments";
+import type { UserWithRole } from "@/lib/auth-helpers";
+import { canModifyComment } from "@/lib/permissions-client";
 
 const avatarPalette = [
   "from-sky-500 to-blue-600",
@@ -35,6 +37,7 @@ function getAvatarColor(name: string) {
 type CommentsSectionProps = {
   comments: CommentSummary[];
   myCommentIds: string[];
+  currentUser: UserWithRole | null;
   createCommentAction: (formData: FormData) => Promise<void>;
   updateCommentAction: (formData: FormData) => Promise<void>;
   deleteCommentAction: (formData: FormData) => Promise<void>;
@@ -56,6 +59,7 @@ type EditingState = {
 export function CommentsSection({
   comments,
   myCommentIds,
+  currentUser,
   createCommentAction,
   updateCommentAction,
   deleteCommentAction,
@@ -202,7 +206,18 @@ export function CommentsSection({
         : containerBase;
 
     return items.map((comment) => {
-      const canEdit = ownedCommentIds.has(comment.id);
+      // Permission check for edit/delete:
+      // - Default/User roles: Can only edit/delete their own comments
+      // - Admin/Super admin: Can edit/delete any comment
+      // - Reply is always available to all users (no permission check needed)
+      const canEdit =
+        currentUser && comment.author.id
+          ? canModifyComment(
+              currentUser.role,
+              comment.author.id,
+              currentUser.id,
+            )
+          : ownedCommentIds.has(comment.id); // Fallback to cookie-based check for non-authenticated users
       const isEditingCurrent = editing?.id === comment.id;
       const isReplyingCurrent = replyingTo === comment.id;
 
@@ -303,6 +318,7 @@ export function CommentsSection({
                   <span>{comment.likeCount.toLocaleString()}</span>
                 </button>
               </form>
+              {/* Reply button: Always visible - anyone can reply to any comment */}
               <button
                 type="button"
                 onClick={() => {
@@ -315,6 +331,7 @@ export function CommentsSection({
               >
                 {replyingTo === comment.id ? "Close reply" : "Reply"}
               </button>
+              {/* Edit/Delete buttons: Only visible if user can modify this comment */}
               {canEdit && (
                 <>
                   <button

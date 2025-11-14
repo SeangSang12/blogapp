@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import { PostCard } from "@/components/marketing/PostCard";
+import { HeroActions } from "@/components/marketing/HeroActions";
 import { getFollowerStats, getRecentFollowerHighlights } from "@/lib/followers";
 import { getAllTags, getPublishedPosts } from "@/lib/posts";
 import type { PostDetail } from "@/lib/posts";
@@ -70,20 +71,7 @@ export default async function Home() {
               Curated essays, tutorials, and breakdowns from builders shipping
               world-class experiences with Next.js and Prisma.
             </p>
-            <div className="flex flex-wrap items-center gap-4">
-              <Link
-                href="/blog"
-                className="rounded-full bg-teal-500 px-6 py-3 text-sm font-semibold text-slate-950 transition hover:bg-teal-400"
-              >
-                Explore articles
-              </Link>
-              <Link
-                href="#latest"
-                className="text-sm font-medium text-teal-200 transition hover:text-white"
-              >
-                Browse latest posts →
-              </Link>
-            </div>
+            <HeroActions />
           </div>
           {featured && (
             <div className="space-y-4 rounded-2xl border border-white/10 bg-slate-900/50 p-6 shadow-lg backdrop-blur">

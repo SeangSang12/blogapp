@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Menu, X, User, LogOut } from "lucide-react";
+
+import { useAuth } from "@/hooks/use-auth";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/shared/ui/dropdown-menu";
+import { Button } from "@/components/shared/ui/button";
 
 type TagSummary = {
   name: string;
@@ -16,6 +28,8 @@ type HeaderMobileProps = {
 };
 
 export function HeaderMobile({ tags, categories, pathname }: HeaderMobileProps) {
+  const router = useRouter();
+  const { user, loading: authLoading, signOut } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -30,6 +44,75 @@ export function HeaderMobile({ tags, categories, pathname }: HeaderMobileProps) 
             Bloge
           </Link>
           <div className="flex items-center gap-2">
+            {authLoading ? (
+              <div className="h-8 w-16 animate-pulse rounded-full bg-slate-800" />
+            ) : user ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-slate-900/60 p-0 text-slate-200 hover:bg-slate-800"
+                  >
+                    {user.avatar ? (
+                      <img
+                        src={user.avatar}
+                        alt={user.name}
+                        className="h-full w-full rounded-full"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center rounded-full bg-teal-500/20 text-xs font-semibold text-teal-300">
+                        {user.name.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  sideOffset={8}
+                  className="w-56 border-white/10 bg-slate-900/95 p-1 shadow-lg backdrop-blur"
+                >
+                  <DropdownMenuLabel className="px-2 py-1.5 text-xs text-slate-400">
+                    {user.email}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator className="bg-white/10" />
+                  <DropdownMenuItem
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      router.push("/blog/new");
+                    }}
+                    className="cursor-pointer rounded-md px-2 py-2 text-sm text-slate-200 hover:bg-white/10"
+                  >
+                    <User className="mr-2 size-4" />
+                    <span>Write Post</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      signOut();
+                    }}
+                    className="cursor-pointer rounded-md px-2 py-2 text-sm text-rose-300 hover:bg-rose-500/10"
+                  >
+                    <LogOut className="mr-2 size-4" />
+                    <span>Sign Out</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/signin"
+                  className="rounded-full px-3 py-1.5 text-xs font-semibold text-slate-300 transition hover:text-white"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  href="/signup"
+                  className="rounded-full border border-teal-400/60 bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-200 transition hover:border-teal-300 hover:bg-teal-400/20 hover:text-white"
+                >
+                  Sign Up
+                </Link>
+              </div>
+            )}
             <Link
               href="/subscribe"
               className="rounded-full border border-teal-400/60 bg-teal-500/10 px-3 py-1.5 text-xs font-semibold text-teal-200 transition hover:border-teal-300 hover:bg-teal-400/20 hover:text-white"

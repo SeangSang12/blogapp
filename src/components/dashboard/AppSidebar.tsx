@@ -79,6 +79,14 @@ const data = {
           title: "Roles",
           url: "/admin/roles",
         },
+        {
+          title: "Permissions",
+          url: "/admin/permissions",
+        },
+        {
+          title: "Role Permissions",
+          url: "/admin/role-permissions",
+        },
       ],
     },
     {
@@ -97,6 +105,10 @@ const data = {
         {
           title: "Followers",
           url: "/admin/followers",
+        },
+        {
+          title: "Admin Sessions",
+          url: "/admin/admin-sessions",
         },
       ],
     },

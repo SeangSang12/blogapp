@@ -289,11 +289,41 @@ export async function getCommentById(
 export async function updateComment(input: {
   id: string;
   content: string;
+  userId?: string;
+  userRole?: string | null;
 }) {
   const id = BigInt(input.id);
   const content = input.content.trim();
   if (!content) {
     throw new Error("Comment content is required");
+  }
+
+  // Get comment to check ownership
+  const comment = await prisma.comment.findUnique({
+    where: { id },
+    select: {
+      user_id: true,
+    },
+  });
+
+  if (!comment) {
+    throw new Error("Comment not found");
+  }
+
+  // Check permissions if userId is provided
+  if (input.userId) {
+    const commentOwnerId = comment.user_id.toString();
+    const userRole = input.userRole?.toLowerCase().trim();
+
+    // Allow if user is admin or super admin
+    const isAdmin = userRole === "admin" || userRole === "super admin" || userRole === "superadmin";
+
+    // Allow if user owns the comment
+    const isOwner = commentOwnerId === input.userId;
+
+    if (!isAdmin && !isOwner) {
+      throw new Error("You can only edit your own comments.");
+    }
   }
 
   return prisma.comment.update({
@@ -305,8 +335,40 @@ export async function updateComment(input: {
   });
 }
 
-export async function deleteComment(id: string) {
+export async function deleteComment(
+  id: string,
+  userId?: string,
+  userRole?: string | null,
+) {
   const commentId = BigInt(id);
+
+  // Get comment to check ownership
+  const comment = await prisma.comment.findUnique({
+    where: { id: commentId },
+    select: {
+      user_id: true,
+    },
+  });
+
+  if (!comment) {
+    throw new Error("Comment not found");
+  }
+
+  // Check permissions if userId is provided
+  if (userId) {
+    const commentOwnerId = comment.user_id.toString();
+    const normalizedRole = userRole?.toLowerCase().trim();
+
+    // Allow if user is admin or super admin
+    const isAdmin = normalizedRole === "admin" || normalizedRole === "super admin" || normalizedRole === "superadmin";
+
+    // Allow if user owns the comment
+    const isOwner = commentOwnerId === userId;
+
+    if (!isAdmin && !isOwner) {
+      throw new Error("You can only delete your own comments.");
+    }
+  }
 
   const idsToDelete: bigint[] = [commentId];
   let index = 0;
