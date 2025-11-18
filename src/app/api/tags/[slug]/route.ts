@@ -18,7 +18,9 @@ export async function GET(
   try {
     const { searchParams } = new URL(request.url);
     const viewerUserId = searchParams.get("viewerUserId");
-    const options = viewerUserId ? { viewerUserId } : undefined;
+    const options = viewerUserId
+      ? { viewerUserId: BigInt(viewerUserId) }
+      : undefined;
 
     const posts = await getPostsByTag(slug, options);
 

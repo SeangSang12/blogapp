@@ -28,7 +28,9 @@ export async function GET(request: Request) {
 
     // Get list of posts
     const postLimit = limit ? parseInt(limit, 10) : undefined;
-    const options = viewerUserId ? { viewerUserId } : undefined;
+    const options = viewerUserId
+      ? { viewerUserId: BigInt(viewerUserId) }
+      : undefined;
 
     const posts =
       type === "most-read"
