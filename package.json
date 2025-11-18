@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "cleanup:prisma": "node scripts/cleanup-prisma.js",
+    "cleanup:prisma:win": "powershell -ExecutionPolicy Bypass -File scripts/cleanup-prisma.ps1",
     "check:processes": "node scripts/kill-node-processes.js",
     "prisma:generate": "node scripts/generate-prisma.js",
+    "prisma:generate:win": "npm run cleanup:prisma:win && npx prisma generate",
     "build": "npm run prisma:generate && next build",
     "start": "next start",
     "lint": "eslint",
