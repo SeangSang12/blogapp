@@ -4,10 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npx prisma generate && next build",
+    "cleanup:prisma": "node scripts/cleanup-prisma.js",
+    "check:processes": "node scripts/kill-node-processes.js",
+    "prisma:generate": "node scripts/generate-prisma.js",
+    "build": "npm run prisma:generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "npx prisma generate"
+    "postinstall": "npm run prisma:generate"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
