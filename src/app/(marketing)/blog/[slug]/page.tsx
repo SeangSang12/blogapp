@@ -29,24 +29,7 @@ import {
 } from "@/lib/likes";
 
 export const dynamic = 'force-dynamic';
-
-export async function generateStaticParams() {
-  try {
-    const posts = await getPublishedPosts();
-    return posts.flatMap((post) => [
-      { slug: post.slug },
-      { slug: post.id },
-    ]);
-  } catch (error) {
-    // During build/deployment, database may not be available
-    // Return empty array to allow build to continue
-    // Pages will be generated on-demand at runtime
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('Could not generate static params for blog posts during build:', error);
-    }
-    return [];
-  }
-}
+// generateStaticParams removed - pages are fully dynamic and generate on-demand
 
 export default async function BlogPostPage({
   params,
