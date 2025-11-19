@@ -28,6 +28,8 @@ import {
   togglePostLike,
 } from "@/lib/likes";
 
+export const dynamic = 'force-dynamic';
+
 export async function generateStaticParams() {
   try {
     const posts = await getPublishedPosts();
@@ -36,10 +38,12 @@ export async function generateStaticParams() {
       { slug: post.id },
     ]);
   } catch (error) {
-    // During Docker build, database may not be available
+    // During build/deployment, database may not be available
     // Return empty array to allow build to continue
     // Pages will be generated on-demand at runtime
-    console.warn('Could not generate static params for blog posts during build:', error);
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('Could not generate static params for blog posts during build:', error);
+    }
     return [];
   }
 }

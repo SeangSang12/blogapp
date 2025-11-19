@@ -59,7 +59,7 @@ export function SiteHeader({ tags = [], categories = [] }: SiteHeaderProps) {
       <header className="sticky top-0 z-40 hidden border-b border-white/5 bg-slate-950/70 backdrop-blur md:block">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4">
           <Link href="/" className="text-xl font-semibold text-white">
-            Code-Note
+            Code-Tags
           </Link>
           <nav className="hidden items-center gap-6 text-sm text-slate-300 md:flex">
             {tagNavigation.length > 0 ? (

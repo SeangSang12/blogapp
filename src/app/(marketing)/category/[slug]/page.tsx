@@ -12,6 +12,7 @@ import {
   parseMarketingVisitorId,
 } from "@/lib/marketing-visitor";
 
+export const dynamic = 'force-dynamic';
 export const revalidate = 60;
 
 export async function generateStaticParams() {
@@ -19,10 +20,12 @@ export async function generateStaticParams() {
     const categories = await getAllCategories();
     return categories.map((category) => ({ slug: category.slug }));
   } catch (error) {
-    // During Docker build, database may not be available
+    // During build/deployment, database may not be available
     // Return empty array to allow build to continue
     // Pages will be generated on-demand at runtime
-    console.warn('Could not generate static params for categories during build:', error);
+    if (process.env.NODE_ENV === 'development') {
+      console.warn('Could not generate static params for categories during build:', error);
+    }
     return [];
   }
 }

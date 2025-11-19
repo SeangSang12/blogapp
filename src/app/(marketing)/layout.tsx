@@ -7,6 +7,8 @@ type PublicLayoutProps = {
   children: React.ReactNode;
 };
 
+export const dynamic = 'force-dynamic';
+
 export default async function PublicLayout({ children }: PublicLayoutProps) {
   // Fetch tags and categories server-side for always-on navigation
   let tags: { name: string; slug: string }[] = [];
@@ -23,7 +25,11 @@ export default async function PublicLayout({ children }: PublicLayoutProps) {
       slug: cat.slug,
     }));
   } catch (error) {
-    console.error("Failed to load navigation data", error);
+    // Silently fail during build - database may not be available
+    // Navigation will work at runtime once database is set up
+    if (process.env.NODE_ENV === 'development') {
+      console.error("Failed to load navigation data", error);
+    }
     // Continue with empty arrays if fetch fails - tags will still show as empty
   }
 
