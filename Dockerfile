@@ -1,5 +1,10 @@
-# Use Node.js 20 LTS as base image
+# Use Node.js 22 LTS as base image
 FROM node:22-alpine AS base
+
+# Set dummy DATABASE_URL early for Prisma schema validation
+# Prisma validates the schema and requires DATABASE_URL even during build
+ENV DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy
+ENV NEXT_TELEMETRY_DISABLED=1
 
 # Install dependencies only when needed
 FROM base AS deps
@@ -14,21 +19,15 @@ COPY scripts ./scripts
 COPY prisma.config.ts ./
 COPY prisma ./prisma
 
-# Set dummy DATABASE_URL for Prisma client generation (not needed for generation)
-ENV DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy
-
 # Install dependencies (postinstall will run prisma:generate)
 RUN npm ci
 
 # Rebuild the source code only when needed
 FROM base AS builder
 WORKDIR /app
+# DATABASE_URL is already set in base stage
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-
-# Set environment variables for build
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV DATABASE_URL=postgresql://dummy:dummy@localhost:5432/dummy
 
 # Generate Prisma Client
 RUN npm run prisma:generate
@@ -42,6 +41,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+# DATABASE_URL will be provided at runtime via docker-compose environment
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
