@@ -211,12 +211,21 @@ async function deleteDirectory(dirPath, retries = 5) {
   await delay(500);
   
   console.log('🔨 Generating Prisma client...\n');
-  
+
   // For deployment: try to generate even if cleanup failed
   // Prisma can often overwrite existing files or work around locked files
   let generateSuccess = false;
   let lastError = null;
-  
+
+  // Ensure DATABASE_URL is set (even if dummy) for Prisma config validation
+  // Prisma client generation doesn't actually need a real database connection
+  const envWithDatabaseUrl = {
+    ...process.env,
+    DATABASE_URL: process.env.DATABASE_URL || 'postgresql://dummy:dummy@localhost:5432/dummy',
+    // Force Prisma to regenerate
+    PRISMA_GENERATE_SKIP_AUTOINSTALL: '1'
+  };
+
   // Try generation with retries
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -227,11 +236,7 @@ async function deleteDirectory(dirPath, retries = 5) {
       
       execSync('npx prisma generate', { 
         stdio: 'inherit',
-        env: {
-          ...process.env,
-          // Force Prisma to regenerate
-          PRISMA_GENERATE_SKIP_AUTOINSTALL: '1'
-        }
+        env: envWithDatabaseUrl
       });
       generateSuccess = true;
       console.log('\n✅ Prisma client generated successfully!');
