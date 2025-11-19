@@ -18,7 +18,8 @@
     "docker:build": "docker-compose up -d --build",
     "docker:logs": "docker-compose logs -f",
     "docker:migrate": "docker-compose exec app npx prisma migrate deploy",
-    "docker:studio": "docker-compose exec app npx prisma studio"
+    "docker:studio": "docker-compose exec app npx prisma studio",
+    "prisma:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
