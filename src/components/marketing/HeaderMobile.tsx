@@ -41,7 +41,7 @@ export function HeaderMobile({ tags, categories, pathname }: HeaderMobileProps) 
       <header className="fixed inset-x-0 top-0 z-50 border-b border-white/5 bg-slate-950/90 pb-2 backdrop-blur md:hidden">
         <div className="flex h-16 items-center justify-between px-4">
           <Link href="/" className="text-lg font-semibold text-white">
-            Bloge
+            Code-Note
           </Link>
           <div className="flex items-center gap-2">
             {authLoading ? (
