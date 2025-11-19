@@ -22,6 +22,8 @@ import {
 
 import { UsersDataTable } from "./users-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createUserAction(formData: FormData) {
   "use server";
 

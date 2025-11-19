@@ -1,11 +1,22 @@
-import { config as loadEnv } from 'dotenv';
 import { defineConfig } from 'prisma/config';
 
 // Load .env file if it exists (won't fail if it doesn't exist)
+// Only load dotenv if available (may not be in standalone builds)
+// Use dynamic require to handle missing module gracefully
+let loadEnv: ((options: { path: string }) => void) | null = null;
 try {
-  loadEnv({ path: '.env' });
-} catch (error) {
-  // Ignore if .env file doesn't exist
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const dotenv = require('dotenv');
+  loadEnv = dotenv.config;
+} catch {
+  // dotenv not available, skip loading .env file
+}
+if (loadEnv) {
+  try {
+    loadEnv({ path: '.env' });
+  } catch {
+    // Ignore if .env file doesn't exist
+  }
 }
 
 // During Prisma client generation, DATABASE_URL is not required

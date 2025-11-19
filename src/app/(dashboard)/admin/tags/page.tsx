@@ -19,6 +19,8 @@ import { SidebarTrigger } from "@/components/shared/ui/sidebar";
 
 import { TagsDataTable } from "./tags-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createTagAction(formData: FormData) {
   "use server";
 

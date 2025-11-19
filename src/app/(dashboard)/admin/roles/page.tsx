@@ -20,6 +20,8 @@ import {
 
 import { RolesDataTable } from "./roles-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createRoleAction(formData: FormData) {
   "use server";
 

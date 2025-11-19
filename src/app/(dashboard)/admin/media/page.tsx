@@ -22,6 +22,8 @@ import {
 
 import { MediaDataTable } from "./media-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createMediaAction(formData: FormData) {
   "use server";
 

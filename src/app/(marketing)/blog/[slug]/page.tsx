@@ -29,11 +29,19 @@ import {
 } from "@/lib/likes";
 
 export async function generateStaticParams() {
-  const posts = await getPublishedPosts();
-  return posts.flatMap((post) => [
-    { slug: post.slug },
-    { slug: post.id },
-  ]);
+  try {
+    const posts = await getPublishedPosts();
+    return posts.flatMap((post) => [
+      { slug: post.slug },
+      { slug: post.id },
+    ]);
+  } catch (error) {
+    // During Docker build, database may not be available
+    // Return empty array to allow build to continue
+    // Pages will be generated on-demand at runtime
+    console.warn('Could not generate static params for blog posts during build:', error);
+    return [];
+  }
 }
 
 export default async function BlogPostPage({

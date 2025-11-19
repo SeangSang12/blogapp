@@ -22,6 +22,8 @@ import { SidebarTrigger } from "@/components/shared/ui/sidebar";
 
 import { AdminSessionsDataTable } from "./admin-sessions-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createAdminSessionAction(formData: FormData) {
   "use server";
 

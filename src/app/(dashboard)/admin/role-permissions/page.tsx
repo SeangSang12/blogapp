@@ -23,6 +23,8 @@ import { SidebarTrigger } from "@/components/shared/ui/sidebar";
 
 import { RolePermissionsDataTable } from "./role-permissions-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createRolePermissionAction(formData: FormData) {
   "use server";
 

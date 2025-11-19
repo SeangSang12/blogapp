@@ -15,8 +15,16 @@ import {
 export const revalidate = 60;
 
 export async function generateStaticParams() {
-  const categories = await getAllCategories();
-  return categories.map((category) => ({ slug: category.slug }));
+  try {
+    const categories = await getAllCategories();
+    return categories.map((category) => ({ slug: category.slug }));
+  } catch (error) {
+    // During Docker build, database may not be available
+    // Return empty array to allow build to continue
+    // Pages will be generated on-demand at runtime
+    console.warn('Could not generate static params for categories during build:', error);
+    return [];
+  }
 }
 
 export default async function CategoryPage({

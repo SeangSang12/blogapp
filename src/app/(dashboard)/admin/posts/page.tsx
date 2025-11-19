@@ -24,6 +24,8 @@ import { SidebarTrigger } from "@/components/shared/ui/sidebar";
 
 import { PostsDataTable } from "./posts-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createPostAction(formData: FormData) {
   "use server";
 

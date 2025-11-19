@@ -19,6 +19,8 @@ import { getAdminUsers } from "@/lib/admin/users";
 
 import { FollowersDataTable } from "./followers-data-table";
 
+export const dynamic = "force-dynamic";
+
 async function createFollowerAction(formData: FormData) {
   "use server";
 

@@ -19,6 +19,7 @@ import { SidebarTrigger } from "@/components/shared/ui/sidebar";
 
 import { CategoriesDataTable } from "./categories-data-table";
 
+export const dynamic = "force-dynamic";
 export const revalidate = 30;
 
 async function createCategoryAction(formData: FormData) {

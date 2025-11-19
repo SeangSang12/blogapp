@@ -1,0 +1,54 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: bloge-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: bloge_user
+      POSTGRES_PASSWORD: bloge_password
+      POSTGRES_DB: bloge_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloge_user -d bloge_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - bloge-network
+
+  # Next.js Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bloge-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=postgresql://bloge_user:bloge_password@postgres:5432/bloge_db
+      - NEXT_TELEMETRY_DISABLED=1
+      # Optional: Set your public URL for social sharing
+      # - NEXT_PUBLIC_APP_URL=http://localhost:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - bloge-network
+    volumes:
+      # Mount for potential file uploads/media
+      - ./public/uploads:/app/public/uploads
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  bloge-network:
+    driver: bridge
+
