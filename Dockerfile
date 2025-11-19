@@ -59,6 +59,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder --chown=nextjs:nodejs /app/src/generated/prisma ./src/generated/prisma
 
+# Copy database setup script (for initial setup)
+COPY --from=builder --chown=nextjs:nodejs /app/setup-database.sql ./setup-database.sql
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/setup-database-docker.sh ./scripts/setup-database-docker.sh
+
 USER nextjs
 
 EXPOSE 3000

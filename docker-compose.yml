@@ -43,6 +43,8 @@ services:
     volumes:
       # Mount for potential file uploads/media
       - ./public/uploads:/app/public/uploads
+    # Uncomment to auto-setup database on first run (or run manually)
+    # command: sh -c "chmod +x /app/scripts/setup-database-docker.sh && /app/scripts/setup-database-docker.sh && node server.js"
 
 volumes:
   postgres_data:
