@@ -366,17 +366,10 @@ export default async function BlogPostPage({
           </div>
         </header>
 
-        <div className="space-y-6 text-base leading-relaxed text-slate-200">
-          {post.content
-            .split(/\n{2,}/)
-            .map((paragraph) => paragraph.trim())
-            .filter(Boolean)
-            .map((paragraph, index) => (
-              <p key={index} className="text-slate-300">
-                {paragraph}
-              </p>
-            ))}
-        </div>
+        <div 
+          className="prose prose-invert prose-lg max-w-none space-y-6 text-base leading-relaxed text-slate-200"
+          dangerouslySetInnerHTML={{ __html: post.content }}
+        />
 
         <section className="rounded-3xl bg-[#25c1cf] p-8 text-white shadow-lg shadow-teal-900/30">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">

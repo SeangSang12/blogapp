@@ -10,6 +10,15 @@ import {
   GalleryVerticalEnd,
   LayoutDashboard,
   Users,
+  MessageSquare,
+  Heart,
+  Bell,
+  Settings,
+  FileEdit,
+  LogIn,
+  FileSearch,
+  LayoutGrid,
+  Shield,
 } from "lucide-react";
 
 import { NavMain } from "@/components/dashboard/NavMain";
@@ -76,6 +85,25 @@ const data = {
           url: "/admin/media",
         },
         {
+          title: "Drafts",
+          url: "/admin/drafts",
+        },
+        {
+          title: "Comments",
+          url: "/admin/comments",
+        },
+        {
+          title: "Likes",
+          url: "/admin/likes",
+        },
+      ],
+    },
+    {
+      title: "Permissions",
+      url: "/admin/roles",
+      icon: Shield,
+      items: [
+        {
           title: "Roles",
           url: "/admin/roles",
         },
@@ -99,16 +127,39 @@ const data = {
           url: "/admin/users",
         },
         {
-          title: "Roles",
-          url: "/admin/roles",
-        },
-        {
           title: "Followers",
           url: "/admin/followers",
         },
         {
+          title: "Notifications",
+          url: "/admin/notifications",
+        },
+        {
           title: "Admin Sessions",
           url: "/admin/admin-sessions",
+        },
+        {
+          title: "User Sessions",
+          url: "/admin/user-sessions",
+        },
+      ],
+    },
+    {
+      title: "System",
+      url: "/admin/settings",
+      icon: Settings,
+      items: [
+        {
+          title: "Settings",
+          url: "/admin/settings",
+        },
+        {
+          title: "Audit Logs",
+          url: "/admin/audit-logs",
+        },
+        {
+          title: "Widgets",
+          url: "/admin/widgets",
         },
       ],
     },

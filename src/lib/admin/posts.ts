@@ -105,14 +105,30 @@ export async function getAdminPosts(): Promise<PostAdminSummary[]> {
     },
   });
 
+  // Helper function to strip HTML and create clean excerpt
+  const createExcerpt = (html: string, maxLength: number = 200): string => {
+    // Strip HTML tags
+    const text = html.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
+    // Decode common HTML entities
+    const decoded = text
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'");
+    // Trim and limit length
+    const cleaned = decoded.trim();
+    if (cleaned.length <= maxLength) {
+      return cleaned;
+    }
+    return `${cleaned.slice(0, maxLength).trimEnd()}…`;
+  };
+
   return posts.map((post) => ({
     id: post.id.toString(),
     title: post.title,
     slug: post.slug,
-    excerpt:
-      post.content.length > 200
-        ? `${post.content.slice(0, 200).trimEnd()}…`
-        : post.content,
+    excerpt: createExcerpt(post.content),
     content: post.content,
     thumbnail: post.thumbnail,
     isPublished: post.is_published,

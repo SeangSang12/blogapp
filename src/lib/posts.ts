@@ -46,7 +46,17 @@ export type PostDetail = PostSummary & {
 };
 
 function createExcerpt(content: string, length = 220) {
-  const plain = content.replace(/\s+/g, " ").trim();
+  // Strip HTML tags
+  const text = content.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
+  // Decode common HTML entities
+  const decoded = text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+  // Normalize whitespace
+  const plain = decoded.replace(/\s+/g, " ").trim();
   if (plain.length <= length) return plain;
   return `${plain.slice(0, length).trimEnd()}…`;
 }

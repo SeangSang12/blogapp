@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   ArrowUpDown,
   Columns3,
@@ -18,6 +18,7 @@ import type { TagOption } from "@/lib/admin/tags";
 
 import { Button } from "@/components/shared/ui/button";
 import { Input } from "@/components/shared/ui/input";
+import { RichTextEditor } from "@/components/shared/ui/rich-text-editor";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -115,6 +116,22 @@ export function PostsDataTable({
       }
     | null
   >(null);
+  const [createContent, setCreateContent] = useState("");
+  const [editContent, setEditContent] = useState("");
+
+  // Initialize edit content when post is selected
+  useEffect(() => {
+    if (activePost) {
+      setEditContent(activePost.post.content);
+    }
+  }, [activePost]);
+
+  // Reset create content when form opens/closes
+  useEffect(() => {
+    if (!isCreateOpen) {
+      setCreateContent("");
+    }
+  }, [isCreateOpen]);
 
   const queryValue = query.trim().toLowerCase();
   const filteredPosts = useMemo(() => {
@@ -349,13 +366,17 @@ export function PostsDataTable({
                 )}
                 <label className="flex flex-col gap-1">
                   <span className="font-medium text-slate-200">Content</span>
-                  <textarea
-                    name="content"
-                    required
-                    rows={8}
-                    className="rounded-md border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-teal-400 focus:outline-none"
+                  <input type="hidden" name="content" value={createContent} />
+                  <RichTextEditor
+                    value={createContent}
+                    onChange={setCreateContent}
                     placeholder="Write your story..."
                   />
+                  {(!createContent.trim() || createContent.replace(/<[^>]*>/g, "").trim() === "") && (
+                    <p className="text-xs text-red-400 mt-1">
+                      Content is required
+                    </p>
+                  )}
                 </label>
                 <div className="grid gap-3 md:grid-cols-2">
                   <label className="flex items-center gap-2 text-sm text-slate-300">
@@ -787,13 +808,26 @@ export function PostsDataTable({
                 )}
                 <label className="flex flex-col gap-1">
                   <span className="font-medium text-slate-200">Content</span>
-                  <textarea
-                    name="content"
-                    defaultValue={activePost.post.content}
-                    rows={8}
-                    readOnly={activePost.mode === "view"}
-                    className="rounded-md border border-white/10 bg-slate-900/60 px-3 py-2 text-sm text-slate-200 placeholder:text-slate-500 focus:border-teal-400 focus:outline-none read-only:cursor-not-allowed read-only:text-slate-400"
-                  />
+                  {activePost.mode === "view" ? (
+                    <div 
+                      className="prose prose-invert max-w-none rounded-md border border-white/10 bg-slate-900/60 p-4 text-sm text-slate-200 min-h-[200px]"
+                      dangerouslySetInnerHTML={{ __html: activePost.post.content }}
+                    />
+                  ) : (
+                    <>
+                      <input type="hidden" name="content" value={editContent} />
+                      <RichTextEditor
+                        value={editContent}
+                        onChange={setEditContent}
+                        placeholder="Write your story..."
+                      />
+                      {(!editContent.trim() || editContent.replace(/<[^>]*>/g, "").trim() === "") && (
+                        <p className="text-xs text-red-400 mt-1">
+                          Content is required
+                        </p>
+                      )}
+                    </>
+                  )}
                 </label>
                 <div className="grid gap-3 md:grid-cols-2">
                   <label className="flex items-center gap-2 text-sm text-slate-300">

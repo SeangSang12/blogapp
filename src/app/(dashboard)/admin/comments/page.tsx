@@ -1,0 +1,134 @@
+import { revalidatePath } from "next/cache";
+
+import {
+  createComment,
+  deleteComment,
+  getCommentsSummary,
+  updateComment,
+} from "@/lib/admin/comments";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/shared/ui/breadcrumb";
+import { Separator } from "@/components/shared/ui/separator";
+import { SidebarTrigger } from "@/components/shared/ui/sidebar";
+
+import { CommentsDataTable } from "./comments-data-table";
+
+export const dynamic = "force-dynamic";
+export const revalidate = 30;
+
+async function createCommentAction(formData: FormData) {
+  "use server";
+
+  const blogId = formData.get("blogId");
+  const userId = formData.get("userId");
+  const content = formData.get("content");
+  const parentId = formData.get("parentId");
+
+  if (typeof blogId !== "string") {
+    throw new Error("Blog ID is required");
+  }
+
+  if (typeof userId !== "string") {
+    throw new Error("User ID is required");
+  }
+
+  if (typeof content !== "string") {
+    throw new Error("Content is required");
+  }
+
+  await createComment({
+    blogId,
+    userId,
+    content,
+    parentId: typeof parentId === "string" ? parentId : null,
+  });
+
+  revalidatePath("/admin/comments");
+  revalidatePath("/admin");
+}
+
+async function updateCommentAction(formData: FormData) {
+  "use server";
+
+  const id = formData.get("id");
+  const content = formData.get("content");
+  const parentId = formData.get("parentId");
+
+  if (typeof id !== "string") {
+    throw new Error("Comment ID is required");
+  }
+
+  await updateComment({
+    id,
+    content: typeof content === "string" ? content : null,
+    parentId: typeof parentId === "string" ? parentId : null,
+  });
+
+  revalidatePath("/admin/comments");
+  revalidatePath("/admin");
+}
+
+async function deleteCommentAction(formData: FormData) {
+  "use server";
+
+  const id = formData.get("id");
+
+  if (typeof id !== "string") {
+    throw new Error("Comment ID is required");
+  }
+
+  await deleteComment(id);
+
+  revalidatePath("/admin/comments");
+  revalidatePath("/admin");
+}
+
+export default async function AdminCommentsPage() {
+  const comments = await getCommentsSummary();
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-white/10 bg-slate-950/60 px-4">
+        <SidebarTrigger className="-ml-1" />
+        <Separator
+          orientation="vertical"
+          className="mr-2 data-[orientation=vertical]:h-4"
+        />
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem className="hidden md:block">
+              <BreadcrumbLink href="/admin">Admin</BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator className="hidden md:block" />
+            <BreadcrumbItem>
+              <BreadcrumbPage>Comments</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+      </header>
+
+      <div className="flex flex-1 flex-col gap-8 p-4 pt-6">
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold text-white">Comment management</h1>
+          <p className="text-sm text-slate-400">
+            Manage and moderate comments across all blog posts.
+          </p>
+        </div>
+
+        <CommentsDataTable
+          comments={comments}
+          createCommentAction={createCommentAction}
+          updateCommentAction={updateCommentAction}
+          deleteCommentAction={deleteCommentAction}
+        />
+      </div>
+    </div>
+  );
+}
+

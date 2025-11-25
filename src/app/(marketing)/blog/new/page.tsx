@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/shared/ui/button";
 import { Input } from "@/components/shared/ui/input";
+import { RichTextEditor } from "@/components/shared/ui/rich-text-editor";
 import { useAuth } from "@/hooks/use-auth";
 
 type Category = {
@@ -26,6 +27,10 @@ export default function CreatePostPage() {
   const [slug, setSlug] = useState("");
   const [content, setContent] = useState("");
   const [thumbnail, setThumbnail] = useState("");
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string>("");
+  const [uploadMethod, setUploadMethod] = useState<"url" | "upload">("url");
+  const [uploading, setUploading] = useState(false);
   const [categoryId, setCategoryId] = useState("");
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
   const [isPublished, setIsPublished] = useState(false);
@@ -76,20 +81,99 @@ export default function CreatePostPage() {
     );
   }
 
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) {
+      // Validate file type
+      const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/gif", "image/webp"];
+      if (!allowedTypes.includes(file.type)) {
+        setError("Invalid file type. Only JPEG, PNG, GIF, and WebP images are allowed.");
+        return;
+      }
+
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        setError("File size too large. Maximum size is 5MB.");
+        return;
+      }
+
+      setThumbnailFile(file);
+      setError("");
+
+      // Create preview
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setThumbnailPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  }
+
+  async function handleFileUpload(): Promise<string | null> {
+    if (!thumbnailFile) return null;
+
+    setUploading(true);
+    setError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", thumbnailFile);
+
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to upload image");
+      }
+
+      return data.url;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : "Failed to upload image";
+      setError(errorMessage);
+      return null;
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+
+    // Validate content (strip HTML tags for validation)
+    const textContent = content.replace(/<[^>]*>/g, "").trim();
+    if (!textContent) {
+      setError("Content is required");
+      return;
+    }
+
     setLoading(true);
 
     try {
+      // Upload file if using file upload method
+      let thumbnailUrl = thumbnail;
+      if (uploadMethod === "upload" && thumbnailFile) {
+        const uploadedUrl = await handleFileUpload();
+        if (uploadedUrl) {
+          thumbnailUrl = uploadedUrl;
+        } else {
+          setLoading(false);
+          return; // Error already set in handleFileUpload
+        }
+      }
+
       const response = await fetch("/api/posts/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
           slug: slug || undefined,
-          content,
-          thumbnail: thumbnail || undefined,
+          content, // This will contain HTML from Quill
+          thumbnail: thumbnailUrl || undefined,
           categoryId: categoryId || undefined,
           tagIds: selectedTagIds,
           isPublished,
@@ -196,32 +280,111 @@ export default function CreatePostPage() {
             >
               Content *
             </label>
-            <textarea
-              id="content"
-              required
+            <RichTextEditor
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={setContent}
               placeholder="Write your post content here..."
-              rows={20}
-              className="w-full rounded-md border border-white/10 bg-slate-950/40 px-3 py-2 text-slate-200 placeholder:text-slate-500 focus:border-teal-400 focus:outline-none focus:ring-2 focus:ring-teal-400/30"
             />
+            {!content.trim() && (
+              <p className="text-xs text-red-400 mt-1">
+                Content is required
+              </p>
+            )}
           </div>
 
-          <div className="space-y-2">
-            <label
-              htmlFor="thumbnail"
-              className="text-sm font-medium text-slate-200"
-            >
-              Thumbnail URL (optional)
-            </label>
-            <Input
-              id="thumbnail"
-              type="url"
-              value={thumbnail}
-              onChange={(e) => setThumbnail(e.target.value)}
-              placeholder="https://example.com/image.jpg"
-              className="bg-slate-950/40 text-slate-200 placeholder:text-slate-500"
-            />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-slate-200">
+                Thumbnail (optional)
+              </label>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="uploadMethod"
+                    value="url"
+                    checked={uploadMethod === "url"}
+                    onChange={() => {
+                      setUploadMethod("url");
+                      setThumbnailFile(null);
+                      setThumbnailPreview("");
+                      // Clear file input
+                      const fileInput = document.getElementById("thumbnailFile") as HTMLInputElement;
+                      if (fileInput) fileInput.value = "";
+                    }}
+                    className="h-4 w-4 text-teal-500 focus:ring-teal-400/30"
+                  />
+                  <span className="text-sm text-slate-300">Enter URL</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="uploadMethod"
+                    value="upload"
+                    checked={uploadMethod === "upload"}
+                    onChange={() => {
+                      setUploadMethod("upload");
+                      setThumbnail("");
+                    }}
+                    className="h-4 w-4 text-teal-500 focus:ring-teal-400/30"
+                  />
+                  <span className="text-sm text-slate-300">Upload Image</span>
+                </label>
+              </div>
+            </div>
+
+            {uploadMethod === "url" ? (
+              <div className="space-y-2">
+                <Input
+                  id="thumbnail"
+                  type="url"
+                  value={thumbnail}
+                  onChange={(e) => setThumbnail(e.target.value)}
+                  placeholder="https://example.com/image.jpg"
+                  className="bg-slate-950/40 text-slate-200 placeholder:text-slate-500"
+                />
+                {thumbnail && (
+                  <div className="mt-2">
+                    <img
+                      src={thumbnail}
+                      alt="Thumbnail preview"
+                      className="max-w-xs rounded-md border border-white/10"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).style.display = "none";
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <input
+                  id="thumbnailFile"
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
+                  onChange={handleFileChange}
+                  className="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-teal-500 file:text-white hover:file:bg-teal-400 file:cursor-pointer bg-slate-950/40 border border-white/10 rounded-md px-3 py-2"
+                  disabled={uploading}
+                />
+                {thumbnailPreview && (
+                  <div className="mt-2">
+                    <img
+                      src={thumbnailPreview}
+                      alt="Thumbnail preview"
+                      className="max-w-xs rounded-md border border-white/10"
+                    />
+                    {thumbnailFile && (
+                      <p className="text-xs text-slate-400 mt-1">
+                        {thumbnailFile.name} ({(thumbnailFile.size / 1024).toFixed(2)} KB)
+                      </p>
+                    )}
+                  </div>
+                )}
+                {uploading && (
+                  <p className="text-sm text-teal-400">Uploading image...</p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="space-y-2">
