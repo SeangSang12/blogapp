@@ -5,15 +5,15 @@ services:
     container_name: bloge-postgres
     restart: always
     environment:
-      POSTGRES_USER: bloge_user
-      POSTGRES_PASSWORD: bloge_password
-      POSTGRES_DB: bloge_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: chhannacode
+      POSTGRES_DB: bloge_app
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U bloge_user -d bloge_db"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d bloge_app"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -31,7 +31,7 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=postgresql://bloge_user:bloge_password@postgres:5432/bloge_db
+      - DATABASE_URL=postgresql://postgres:chhannacode@postgres:5432/bloge_app
       - NEXT_TELEMETRY_DISABLED=1
       # Optional: Set your public URL for social sharing
       # - NEXT_PUBLIC_APP_URL=http://localhost:3000
