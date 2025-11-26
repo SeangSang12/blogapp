@@ -157,7 +157,7 @@ export async function createWidget(input: {
       title,
       description,
       position: input.position ?? 0,
-      config: input.config ?? null,
+      config: input.config ?? undefined,
       is_enabled: input.isEnabled ?? true,
       created_by: createdBy,
     },
@@ -211,7 +211,8 @@ export async function updateWidget(input: {
   }
 
   if (input.updatedBy !== undefined) {
-    data.updated_by = toNullableBigInt(input.updatedBy);
+    const updatedBy = toNullableBigInt(input.updatedBy);
+    data.updated_by = updatedBy;
   }
 
   if (Object.keys(data).length === 0) {
@@ -220,7 +221,7 @@ export async function updateWidget(input: {
 
   return prisma.adminWidget.update({
     where: { id },
-    data,
+    data: data as any,
   });
 }
 

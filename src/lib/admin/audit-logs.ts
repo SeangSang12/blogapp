@@ -150,7 +150,7 @@ export async function createAuditLog(input: {
       action,
       resource_type: resourceType,
       resource_id: resourceId,
-      metadata: input.metadata ?? null,
+      metadata: input.metadata ?? undefined,
       ip_address: ipAddress,
     },
   });
